@@ -23,12 +23,13 @@ const names=()=>[...doc.querySelectorAll('[data-potluck-list] .potluck-row-name 
   await w.refresh;
 
   // Abas com contagem: Todos, Falta alguém e as categorias usadas (padrão primeiro, nova antes de "Outros").
-  assert.deepEqual(tabs(),['Todos 5','Falta alguém 4','Pratos principais 1','Acompanhamentos 2','Sobremesas 1','Salgados 1']);
+  assert.deepEqual(tabs(),['Todas as categorias 5','Falta alguém 4','Pratos principais 1','Acompanhamentos 2','Sobremesas 1','Salgados 1']);
   assert.deepEqual([...doc.querySelectorAll('.potluck-group-title')].map(h=>h.textContent),['Pratos principais','Acompanhamentos','Sobremesas','Salgados'],'Todos agrupado por categoria');
 
   // Dois filtros na mesma linha, ambos "Todos": categorias à esquerda, pessoas à direita.
   const pick=kind=>doc.querySelector(`[data-potluck-filter-open="${kind}"]`),menu=kind=>doc.querySelector(`[data-potluck-filter-menu="${kind}"]`);
-  assert.equal(pick('cat').textContent.trim().replace(/\s+/g,' '),'Todos ▾');assert.equal(pick('who').textContent.trim().replace(/\s+/g,' '),'Todos ▾');
+  assert.equal(pick('cat').textContent.trim().replace(/\s+/g,' '),'Categorias ▾');assert.equal(pick('who').textContent.trim().replace(/\s+/g,' '),'Pessoas ▾');
+  assert(pick('who').classList.contains('who'),'pessoas com cor própria');
   assert(!doc.querySelector('.potluck-filter-row').textContent.includes('Mostrar'));
   assert(menu('cat').hidden&&menu('who').hidden,'menus recolhidos');assert(!doc.querySelector('.potluck-filter-clear'));
   pick('cat').click();assert(!menu('cat').hidden&&menu('who').hidden);
@@ -39,7 +40,7 @@ const names=()=>[...doc.querySelectorAll('[data-potluck-list] .potluck-row-name 
   doc.querySelector('.potluck-filter-clear').click();assert.equal(names().length,5,'✕ volta para todos');
   // Pessoas: o menu da direita lista quem já escolheu; tocar no nome mostra o que a pessoa leva.
   pick('who').click();assert(!menu('who').hidden&&menu('cat').hidden);
-  assert.deepEqual([...menu('who').querySelectorAll('button')].map(t=>t.textContent.replace(/\s+/g,' ').trim()),['Todos 2','Tia Rosa 1','Vó Lia 1']);
+  assert.deepEqual([...menu('who').querySelectorAll('button')].map(t=>t.textContent.replace(/\s+/g,' ').trim()),['Todas as pessoas 2','Tia Rosa 1','Vó Lia 1']);
   doc.querySelector('[data-potluck-who="person:tia rosa"]').click();
   assert.deepEqual(names(),['Pudim']);assert(pick('who').textContent.includes('Tia Rosa'));
   assert(doc.querySelector('.potluck-person-summary').textContent.includes('O que Tia Rosa vai levar'));

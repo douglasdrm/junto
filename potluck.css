@@ -25,10 +25,13 @@
 
 /* Abas por categoria, grupos e leitura mais fácil (2026-12). */
 .potluck-tabs{display:grid;gap:10px;margin:14px 0 8px}
-.potluck-filter-row{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.potluck-filter-pick{display:inline-flex;align-items:center;gap:6px;min-width:0}
+.potluck-filter-row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}
+.potluck-filter-pick{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%}
+.potluck-filter-pick:last-child{margin-left:auto}
 .potluck-filter-toggle{display:inline-flex;align-items:center;gap:6px;min-height:48px;max-width:100%;padding:8px 18px;border:2px solid #222c4c;border-radius:999px;background:#fff;color:#222c4c;font:inherit;font-size:16px;cursor:pointer}
-.potluck-filter-toggle b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.potluck-filter-toggle{min-width:0}.potluck-filter-toggle b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.potluck-filter-toggle.who{border-color:#1d7a4d;color:#1d7a4d}.potluck-filter-toggle.who.active{background:#1d7a4d;color:#fff}
+.potluck-filter-menu.who{background:#ecf6f0;border-color:#bfe3cf}.potluck-filter-menu.who .potluck-tab.active{background:#1d7a4d;border-color:#1d7a4d}
 .potluck-filter-toggle.active{background:#222c4c;color:#fff}
 .potluck-filter-clear{flex:0 0 auto;width:44px;height:44px;border:0;border-radius:50%;background:#fdecef;color:#a33544;font:inherit;font-size:17px;font-weight:800;cursor:pointer}
 .potluck-filter-menu{display:flex;flex-wrap:wrap;gap:8px;padding:12px;border:1px solid #d8deea;border-radius:16px;background:#f7f9fd}
