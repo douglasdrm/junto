@@ -48,7 +48,7 @@ async function listaLoad(){
 
 function listaItem(id){return (lista.data?.items||[]).find(item=>item.id===id)}
 function listaCategories(items){
-  const preferred=['Pratos principais','Acompanhamentos','Sobremesas','Bebidas'];
+  const preferred=Array.isArray(lista.data?.categories)?lista.data.categories:['Pratos principais','Acompanhamentos','Sobremesas','Bebidas'];
   const all=[...new Set(items.map(item=>item.category||'Outros'))];
   return [...preferred.filter(c=>all.includes(c)),...all.filter(c=>!preferred.includes(c)&&c!=='Outros').sort((a,b)=>a.localeCompare(b,'pt-BR')),...(all.includes('Outros')?['Outros']:[])];
 }
