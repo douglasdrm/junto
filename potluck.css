@@ -22,3 +22,36 @@
 .potluck-panel>.section-head{margin-bottom:12px}.potluck-panel>.section-head h2{font-size:21px}
 .potluck-item{padding:0!important;border-radius:14px}.potluck-row{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto 16px;align-items:center;gap:14px;min-height:66px;padding:12px 16px;cursor:pointer;list-style:none}.potluck-row::-webkit-details-marker{display:none}.potluck-row:focus-visible{outline:2px solid var(--color-primary);outline-offset:3px;border-radius:14px}.potluck-row-name{min-width:0}.potluck-row-name>strong{display:block;font-size:14px;overflow-wrap:anywhere}.potluck-row-name>small{font-size:10px;margin-top:3px}.potluck-row-who{font-size:12px;color:#63708c;overflow-wrap:anywhere}.potluck-row .potluck-status{padding:6px 9px;gap:6px;border-radius:10px;font-size:11px;max-width:200px;flex-shrink:1}.potluck-row-arrow{color:#7b89a2;transition:transform .15s}.potluck-item[open]>.potluck-row .potluck-row-arrow{transform:rotate(180deg)}.potluck-item[open]>.potluck-row{border-bottom:1px solid #e4e9f5}.potluck-item-details{padding:2px 16px 16px}.potluck-item-details .potluck-quantity-summary{margin-top:14px}.potluck-item-details .potluck-claims{margin-bottom:12px}.potluck-mine{padding:10px 14px;margin-top:10px;border-radius:12px}.potluck-mine>summary{cursor:pointer;font-size:12px;font-weight:750}.potluck-mine p{font-size:12px;margin-top:8px}.potluck-panel>.help{margin-top:12px;font-size:10px}
 @media(max-width:600px){.potluck-row{grid-template-columns:minmax(0,1fr) auto 12px;gap:6px 10px;padding:11px 12px}.potluck-row-name{grid-column:1;grid-row:1}.potluck-row-who{grid-column:1;grid-row:2;font-size:11px}.potluck-row .potluck-status{grid-column:2;grid-row:1/3;max-width:120px;font-size:10px}.potluck-row-arrow{grid-column:3;grid-row:1/3}.potluck-row-name>strong{font-size:13px}.potluck-item-details{padding:2px 12px 12px}}
+
+/* Abas por categoria, grupos e leitura mais fácil (2026-12). */
+.potluck-tabs{display:flex;gap:8px;margin:14px 0 6px;padding-bottom:4px;overflow-x:auto;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+.potluck-tab{flex:0 0 auto;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 16px;border:1px solid #d8deea;border-radius:999px;background:#fff;color:#222c4c;font:inherit;font-size:15px;font-weight:600;cursor:pointer;white-space:nowrap}
+.potluck-tab:hover{border-color:#9fb0d6}
+.potluck-tab.active{background:#222c4c;border-color:#222c4c;color:#fff}
+.potluck-tab-count{min-width:24px;padding:2px 8px;border-radius:999px;background:#eef1f7;color:#41506f;font-size:13px;text-align:center}
+.potluck-tab.active .potluck-tab-count{background:#ffffff2e;color:#fff}
+.potluck-group-title{margin:18px 4px 6px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#5b6478}
+.potluck-group-title:first-child{margin-top:6px}
+.potluck-row{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto auto 16px}
+.potluck-row-arrow{grid-column:5}
+.potluck-row-name>strong{font-size:16px}
+.potluck-row-name>small{font-size:12px}
+.potluck-row-who{font-size:13px}
+.potluck-row .potluck-status{font-size:12px}
+.potluck-quick-claim{grid-column:4;min-height:44px;padding:8px 18px;font-size:15px;white-space:nowrap}
+.potluck-mine>summary{font-size:15px;font-weight:700}
+.potluck-choose-summary{font-size:16px;margin:0}
+.potluck-choose-summary span{display:block;margin-top:6px;font-size:14px;color:#5b6478}
+#potluck-form [name=quantity]{font-size:20px;min-height:52px}
+#potluck-form .actions .button{min-height:48px;font-size:16px}
+.potluck-more{border:1px solid #e4e9f5;border-radius:14px;padding:10px 14px}
+.potluck-more>summary{cursor:pointer;font-weight:600}
+@media(max-width:600px){
+  .potluck-row{grid-template-columns:minmax(0,1fr) auto 12px}
+  .potluck-row-arrow{grid-column:3}
+  .potluck-row-name>strong{font-size:16px}
+  .potluck-row-name>small{font-size:12px}
+  .potluck-row-who{font-size:13px}
+  .potluck-row .potluck-status{font-size:12px;max-width:130px}
+  .potluck-quick-claim{grid-column:1/-1;grid-row:3;width:100%;min-height:48px;font-size:16px}
+}
