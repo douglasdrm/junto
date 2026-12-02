@@ -11,7 +11,7 @@ const listaStore={
   set(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch{}},
   remove(key){try{localStorage.removeItem(key)}catch{}},
 };
-const lista={data:null,selected:new Map(),step:'items',tab:'all',busy:false,error:'',done:null};
+const lista={data:null,selected:new Map(),step:'items',tab:'all',menu:false,morePeople:false,busy:false,error:'',done:null};
 
 function listaEsc(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function listaNumber(value){return Number(value).toLocaleString('pt-BR',{maximumFractionDigits:2})}
@@ -65,11 +65,30 @@ function listaMineMarkup(){
   return `<section class="lista-mine"><h2>Você vai levar</h2>${mine.map(({item,claim})=>`<div class="lista-mine-row"><span><b>${listaEsc(item.name)}</b> · ${listaNumber(claim.quantity)} ${listaEsc(item.unit)}</span><button type="button" class="lista-link-button" data-unclaim="${listaEsc(claim.id)}">Desistir</button></div>`).join('')}</section>`;
 }
 
+function listaPeopleList(items){
+  const people=new Map();
+  items.forEach(item=>item.claims.forEach(c=>{const label=String(c.label||'').trim();if(!label)return;const key=label.toLowerCase(),entry=people.get(key)||{key,label,items:[]};entry.items.push({item,claim:c});people.set(key,entry)}));
+  return [...people.values()].sort((a,b)=>a.label.localeCompare(b.label,'pt-BR'));
+}
 function listaItemsMarkup(){
-  const items=lista.data.items||[],categories=listaCategories(items);
-  const visible=items.filter(item=>lista.tab==='all'||(lista.tab==='open'?item.remaining>0:(item.category||'Outros')===lista.tab));
+  const items=lista.data.items||[],categories=listaCategories(items),people=listaPeopleList(items);
+  const mineEntries=items.flatMap(item=>item.claims.filter(c=>c.mine).map(claim=>({item,claim})));
+  const valid=lista.tab==='all'||lista.tab==='open'||(lista.tab==='mine'&&mineEntries.length)||people.some(p=>'person:'+p.key===lista.tab)||categories.includes(lista.tab);
+  if(!valid)lista.tab='all';
+  const personTab=lista.tab==='mine'||lista.tab.startsWith('person:'),person=people.find(p=>'person:'+p.key===lista.tab);
+  const entries=lista.tab==='mine'?mineEntries:person?.items||[];
+  const visible=personTab?[...new Set(entries.map(e=>e.item))]:items.filter(item=>lista.tab==='all'||(lista.tab==='open'?item.remaining>0:(item.category||'Outros')===lista.tab));
   const open=items.filter(item=>item.remaining>0).length;
-  const tab=(value,label,count)=>`<button type="button" class="lista-tab ${lista.tab===value?'active':''}" aria-pressed="${lista.tab===value}" data-tab="${listaEsc(value)}">${listaEsc(label)} <span>${count}</span></button>`;
+  const option=(value,label,count)=>`<button type="button" class="lista-tab ${lista.tab===value?'active':''}" aria-pressed="${lista.tab===value}" data-tab="${listaEsc(value)}">${listaEsc(label)} <span>${count}</span></button>`;
+  const chip=(value,label,count,extra='')=>`<button type="button" class="lista-chip ${extra} ${lista.tab===value?'active':''}" aria-pressed="${lista.tab===value}" data-tab="${listaEsc(value)}">${listaEsc(label)} <span>${count}</span></button>`;
+  const shown=lista.morePeople||people.length<=8?people:people.slice(0,7);
+  const menuLabel=lista.tab==='open'?'Falta alguém':categories.includes(lista.tab)?lista.tab:'Todos';
+  const filter=`<div class="lista-filter">
+    <div class="lista-filter-row"><button type="button" class="lista-filter-toggle ${menuLabel!=='Todos'?'active':''}" data-menu aria-expanded="${lista.menu}"><span>Mostrar:</span> <b>${listaEsc(menuLabel)}</b> <span aria-hidden="true">▾</span></button>${lista.tab!=='all'?'<button type="button" class="lista-filter-clear" data-tab="all">✕ Ver todos</button>':''}</div>
+    ${lista.menu?`<div class="lista-menu">${option('all','Todos',items.length)}${open&&open<items.length?option('open','Falta alguém',open):''}${categories.map(c=>option(c,c,items.filter(item=>(item.category||'Outros')===c).length)).join('')}</div>`:''}
+    ${people.length?`<div class="lista-people-row"><span class="lista-people-label">Quem vai levar:</span>${mineEntries.length?chip('mine','Minha seleção',mineEntries.length,'mine'):''}${shown.map(p=>chip('person:'+p.key,p.label,p.items.length)).join('')}${shown.length<people.length?`<button type="button" class="lista-chip more" data-more-people>+${people.length-shown.length} pessoas</button>`:''}</div>`:''}
+  </div>`;
+  const summary=personTab?`<section class="lista-person-summary"><h2>${lista.tab==='mine'?'O que você vai levar':`O que ${listaEsc(person.label)} vai levar`}</h2><ul>${entries.map(({item,claim})=>`<li><b>${listaEsc(item.name)}</b> · ${listaNumber(claim.quantity)} ${listaEsc(item.unit)}</li>`).join('')}</ul></section>`:'';
   const card=item=>{
     const chosen=lista.selected.has(item.id),qty=lista.selected.get(item.id)||0,full=item.remaining<=0,canChoose=item.can_choose&&!full;
     const who=item.claims.map(c=>c.label).filter(Boolean);
@@ -84,12 +103,12 @@ function listaItemsMarkup(){
       ${chosen&&item.remaining>1?`<div class="lista-qty"><span>Quanto você leva?</span><button type="button" data-qty="${listaEsc(item.id)}" data-step="-1" aria-label="Menos">−</button><label class="lista-qty-input"><input type="number" inputmode="decimal" min="1" max="${item.remaining}" step="1" value="${qty}" data-qty-input="${listaEsc(item.id)}" aria-label="Quantidade de ${listaEsc(item.name)}"> ${listaEsc(item.unit)}</label><button type="button" data-qty="${listaEsc(item.id)}" data-step="1" aria-label="Mais">+</button></div>`:''}
     </article>`;
   };
-  const groups=lista.tab==='all'||lista.tab==='open'
+  const groups=summary+(lista.tab==='all'||lista.tab==='open'
     ?listaCategories(visible).map(c=>`<h3 class="lista-group">${listaEsc(c)}</h3>${visible.filter(item=>(item.category||'Outros')===c).map(card).join('')}`).join('')
-    :visible.map(card).join('');
+    :visible.map(card).join(''));
   const count=lista.selected.size;
   return `<h1 class="lista-question">O que você vai levar?</h1><p class="lista-hint">Toque nos itens. Pode escolher mais de um.</p>
-    <nav class="lista-tabs" aria-label="Categorias">${tab('all','Todos',items.length)}${open&&open<items.length?tab('open','Falta alguém',open):''}${categories.length>1?categories.map(c=>tab(c,c,items.filter(item=>(item.category||'Outros')===c).length)).join(''):''}</nav>
+    ${filter}
     <div class="lista-items">${groups||'<p class="lista-notice">Nada por aqui.</p>'}</div>
     <div class="lista-bar ${count?'show':''}"><button type="button" class="lista-primary" data-next ${count?'':'disabled'}>${count?`Continuar · ${count} ${count===1?'item':'itens'}`:'Escolha um item'}</button></div>`;
 }
@@ -163,7 +182,9 @@ async function listaSubmit(ref,name){
 document.addEventListener('click',async event=>{
   const target=event.target.closest('button');if(!target)return;
   if(target.matches('[data-reload]'))return listaLoad();
-  if(target.matches('[data-tab]')){lista.tab=target.dataset.tab;return listaRender()}
+  if(target.matches('[data-tab]')){lista.tab=target.dataset.tab;lista.menu=false;listaRender();return document.querySelector('[data-menu]')?.focus()}
+  if(target.matches('[data-menu]')){lista.menu=!lista.menu;listaRender();return document.querySelector(lista.menu?'.lista-menu button':'[data-menu]')?.focus()}
+  if(target.matches('[data-more-people]')){lista.morePeople=true;return listaRender()}
   if(target.matches('[data-toggle]')){
     const item=listaItem(target.dataset.toggle);if(!item)return;
     lista.selected.has(item.id)?lista.selected.delete(item.id):lista.selected.set(item.id,item.remaining);lista.error='';

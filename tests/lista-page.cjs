@@ -32,7 +32,15 @@ const tick=()=>new Promise(r=>setTimeout(r,20));
     assert(!doc.querySelector('.lista-items b b'),'nome do item escapado');
     assert(doc.querySelector('[data-toggle="peru"]').disabled);assert(doc.querySelector('.lista-item.full').textContent.includes('Tia Rosa'));
     assert.deepEqual([...doc.querySelectorAll('.lista-group')].map(h=>h.textContent),['Pratos principais','Acompanhamentos','Sobremesas','Bebidas']);
+    assert(!doc.querySelector('.lista-menu'),'categorias recolhidas no botão "Mostrar: Todos"');
+    doc.querySelector('[data-menu]').click();
     doc.querySelector('[data-tab="Bebidas"]').click();assert.deepEqual([...doc.querySelectorAll('.lista-item-text b')].map(b=>b.textContent),['Refrigerante']);
+    assert(!doc.querySelector('.lista-menu'));assert(doc.querySelector('[data-menu]').textContent.includes('Bebidas'));
+    doc.querySelector('.lista-filter-clear').click();assert.equal(doc.querySelectorAll('.lista-item').length,4);
+    // Quem vai levar: tocar no nome mostra o que a pessoa leva.
+    doc.querySelector('[data-tab="person:tia rosa"]').click();
+    assert(doc.querySelector('.lista-person-summary').textContent.includes('O que Tia Rosa vai levar'));
+    assert.deepEqual([...doc.querySelectorAll('.lista-item-text b')].map(b=>b.textContent),['Peru']);
     doc.querySelector('[data-tab="all"]').click();
     assert(doc.querySelector('[data-next]').disabled,'sem item escolhido não continua');
 
@@ -63,6 +71,10 @@ const tick=()=>new Promise(r=>setTimeout(r,20));
     // Volta: "Você vai levar" com Desistir; próxima escolha já oferece "Sou Vó Lia".
     doc.querySelector('[data-again]').click();
     assert(doc.querySelector('.lista-mine').textContent.includes('Refrigerante'));
+    doc.querySelector('[data-tab="mine"]').click();
+    assert(doc.querySelector('.lista-person-summary').textContent.includes('O que você vai levar'));
+    assert.deepEqual([...doc.querySelectorAll('.lista-item-text b')].map(b=>b.textContent),['Pudim <b>caseiro</b>','Refrigerante']);
+    doc.querySelector('[data-tab="all"]').click();
     doc.querySelector('[data-unclaim="n-refri"]').click();await tick();
     assert(!doc.querySelector('.lista-mine').textContent.includes('Refrigerante'));
     doc.querySelector('[data-toggle="farofa"]').click();doc.querySelector('[data-next]').click();
