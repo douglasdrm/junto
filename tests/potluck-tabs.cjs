@@ -71,6 +71,14 @@ const names=()=>[...doc.querySelectorAll('[data-potluck-list] .potluck-row-name 
   assert(text.includes('✅ Peru — Vó Lia'));
   assert(text.includes('✅ Pudim — Tia Rosa, Você'));
 
+  assert(text.endsWith('Responda aqui o que você vai levar 😊'),'sem a migration, o texto segue sem link');
+  // Com a migration: o organizador recebe o link da lista e ele vai no fim do texto.
+  run(`const previous=juntoOnline.client.rpc;juntoOnline.client.rpc=async(name,args)=>name==='get_potluck_share_link'?(window.linkArgs=args,{data:'${'c'.repeat(64)}',error:null}):previous(name,args);`);
+  doc.querySelector('[data-potluck-share]').click();await tick();
+  const withLink=decodeURIComponent(w.opened.split('text=')[1]);
+  assert(withLink.endsWith('https://junto.test/lista?t='+'c'.repeat(64)),withLink.slice(-120));
+  assert.equal(w.linkArgs.target_trip,'remote');assert.equal(w.linkArgs.renew,false);
+
   await tick();assert.deepEqual(errors,[]);
   console.log('PASS potluck tabs: category tabs with counts, pending filter remembered, quick "Eu levo", short form, custom category, WhatsApp text');
 }catch(error){console.error(error,errors);process.exitCode=1}finally{w.close()}})();

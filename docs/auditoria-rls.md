@@ -70,6 +70,17 @@ Validado num PostgreSQL 16 local, com uma simulação mínima do Supabase (papé
 - os 17 testes de `supabase/tests/` passam;
 - a comparação de privilégios antes e depois mostra que `authenticated` não perdeu nenhuma função.
 
+## "Cada um leva" por link (2026-12-02)
+
+A migration `20261202120000_potluck_share_links.sql` libera para `anon` três funções que só funcionam com o token do link da lista: `get_potluck_by_link`, `claim_potluck_by_link` e `unclaim_potluck_by_link`.
+- A lista pública mostra só o nome e a data do evento, os nomes dos participantes, os itens e quem leva cada um. Não mostra telefone, e-mail, valores nem ids de conta.
+- Quem escolhe pelo link informa um nome. Não há verificação de identidade, uma decisão de produto para facilitar o uso por pessoas mais velhas.
+- Desistir só funciona no mesmo aparelho, verificado por um hash da chave guardada no aparelho.
+- Há um limite de 200 escolhas pelo link a cada 10 minutos por evento.
+- O organizador pode trocar o link a qualquer momento.
+
+A mesma migration corrige `change_event_potluck_without_companions`: a soma das escolhas dos outros passa a usar `is distinct from` e considera as escolhas sem conta.
+
 ## Tabela por tabela (políticas efetivas)
 
 | Tabela | Leitura | Escrita |
@@ -86,5 +97,6 @@ Validado num PostgreSQL 16 local, com uma simulação mínima do Supabase (papé
 | migration_imports | dono | dono |
 | payment_submissions | organizador ou quem enviou | quem enviou, só no próprio cadastro; organizador, só nos campos de revisão (corrigido) |
 | payment_receipts | organizador ou quem enviou | quem enviou |
+| event_potluck_links | só RPC (organizador obtém/troca o link) | só RPC |
 | account_people_workspaces | só RPC (a própria conta) | só RPC, com revisão; descarta grupos de planejamentos de terceiros |
 | demais 15 tabelas | só RPC | só RPC |
