@@ -81,6 +81,14 @@ A migration `20261202120000_potluck_share_links.sql` libera para `anon` três fu
 
 A mesma migration corrige `change_event_potluck_without_companions`: a soma das escolhas dos outros passa a usar `is distinct from` e considera as escolhas sem conta.
 
+## Organizador anota por outras pessoas (2026-12-03)
+
+A migration `20261203120000_potluck_organizer_claims.sql` cria duas funções, ambas só para organizadores (`is_trip_organizer`):
+- `claim_potluck_for_person`: anota escolhas para um participante ou para um nome livre;
+- `assign_potluck_name`: liga um nome a um participante incluído no evento e junta as quantidades quando já havia escolha do mesmo item.
+
+O núcleo `potluck_claim_named` e `potluck_participant_name` não são executáveis por nenhum papel da API. O `participant_ref` das escolhas só aparece para organizadores em `get_event_potluck`.
+
 ## Tabela por tabela (políticas efetivas)
 
 | Tabela | Leitura | Escrita |
