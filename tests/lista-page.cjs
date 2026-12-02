@@ -33,7 +33,7 @@ const tick=()=>new Promise(r=>setTimeout(r,20));
     assert(doc.querySelector('[data-toggle="peru"]').disabled);assert(doc.querySelector('.lista-item.full').textContent.includes('Tia Rosa'));
     assert.deepEqual([...doc.querySelectorAll('.lista-group')].map(h=>h.textContent),['Pratos principais','Acompanhamentos','Sobremesas','Bebidas']);
     assert(!doc.querySelector('.lista-menu'),'filtros recolhidos');assert(!doc.querySelector('.lista-filter').textContent.includes('Mostrar'));
-    assert.deepEqual([...doc.querySelectorAll('.lista-filter-toggle b')].map(b=>b.textContent),['Todos','Todos']);
+    assert.deepEqual([...doc.querySelectorAll('.lista-filter-toggle b')].map(b=>b.textContent),['Categorias','Pessoas']);
     doc.querySelector('[data-menu="cat"]').click();
     doc.querySelector('[data-tab="Bebidas"]').click();assert.deepEqual([...doc.querySelectorAll('.lista-item-text b')].map(b=>b.textContent),['Refrigerante']);
     assert(!doc.querySelector('.lista-menu'));assert(doc.querySelector('[data-menu="cat"]').textContent.includes('Bebidas'));
