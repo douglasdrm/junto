@@ -89,6 +89,15 @@ A migration `20261203120000_potluck_organizer_claims.sql` cria duas funções, a
 
 O núcleo `potluck_claim_named` e `potluck_participant_name` não são executáveis por nenhum papel da API. O `participant_ref` das escolhas só aparece para organizadores em `get_event_potluck`.
 
+## Categorias da lista (2026-12-04)
+
+A migration `20261204120000_potluck_categories.sql`:
+- acrescenta `event_potluck_settings.categories` (a ordem das abas);
+- cria `save_potluck_categories`, só para organizadores, que renomeia categorias nos itens e manda para "Outros" os itens de categorias removidas;
+- passa a devolver `categories` em `get_event_potluck` e `get_potluck_by_link`.
+
+O papel `anon` não executa `save_potluck_categories`.
+
 ## Tabela por tabela (políticas efetivas)
 
 | Tabela | Leitura | Escrita |

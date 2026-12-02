@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {JSDOM,VirtualConsole}=require('jsdom'),root=path.resolve(__dirname,'..');
 const TOKEN='a'.repeat(64);
-function page(token=TOKEN){
+function page(token=TOKEN,categories){
   const html=fs.readFileSync(path.join(root,'lista.html'),'utf8').replace(/<script src="([^"]+)"><\/script>/g,(m,src)=>`<script>${fs.readFileSync(path.join(root,src.split('?')[0]),'utf8')}</script>`);
   const errors=[],vc=new VirtualConsole();vc.on('jsdomError',e=>errors.push(e.message));
   const server={calls:[],fail:null,data:{status:'open',name:'Natal 2026',date:'2026-12-24',people:[{ref:'p-lia',name:'Vó Lia'},{ref:'p-ric',name:'Ricardo'}],items:[
@@ -10,6 +10,7 @@ function page(token=TOKEN){
     {id:'farofa',name:'Farofa',category:'Acompanhamentos',quantity:1,unit:'travessa',note:'',can_choose:true,remaining:1,claims:[]},
     {id:'peru',name:'Peru',category:'Pratos principais',quantity:1,unit:'unidade',note:'',can_choose:true,remaining:0,claims:[{id:'c0',label:'Tia Rosa',quantity:1,mine:false}]},
     {id:'refri',name:'Refrigerante',category:'Bebidas',quantity:6,unit:'garrafas',note:'',can_choose:true,remaining:6,claims:[]}]}};
+  if(categories)server.data.categories=categories;
   const dom=new JSDOM(html,{url:`https://junto.test/lista?t=${token}`,runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:vc,beforeParse(w){
     w.scrollTo=()=>{};w.confirm=()=>true;
     w.fetch=async(url,options)=>{const name=url.split('/rpc/')[1],args=JSON.parse(options.body);server.calls.push({name,args});
@@ -79,6 +80,10 @@ const tick=()=>new Promise(r=>setTimeout(r,20));
     const name=ctx.doc.querySelector('#lista-name');name.value='  Tio   Beto ';name.dispatchEvent(new ctx.w.Event('input'));
     const novo=ctx.doc.querySelector('.lista-person.new');assert(novo.textContent.includes('“Tio Beto”'));novo.click();await tick();
     const c2=ctx.server.calls.find(c=>c.name==='claim_potluck_by_link');assert.equal(c2.args.person_ref,'');assert.equal(c2.args.person_name,'Tio Beto');
+    ctx.w.close();
+    // Ordem de categorias definida pelo organizador.
+    ctx=page(TOKEN,['Bebidas','Sobremesas']);await tick();
+    assert.deepEqual([...ctx.doc.querySelectorAll('.lista-group')].map(h=>h.textContent),['Bebidas','Sobremesas','Acompanhamentos','Pratos principais']);
     ctx.w.close();
     ctx=page('nada');await tick();
     assert(ctx.doc.querySelector('.lista-notice').textContent.includes('Link inválido'));assert.equal(ctx.server.calls.length,0);
