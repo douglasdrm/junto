@@ -73,7 +73,7 @@ window.addEventListener('change',event=>{if(event.target.matches('#potluck-form 
 function potluckItemForm(item,extra=false){potluckForm(extra?'Vou levar outra coisa':item?'Editar item da lista':'Adicionar item à lista',`<input type="hidden" name="id" value="${esc(item?.id||'')}">${field('name','Prato, bebida ou item','text',item?.name||'','required maxlength="100"')}${potluckCategoryField(item?.category)}${extra?potluckClaimFields():field('quantity','Quantidade necessária','number',item?.quantity||1,'required min="0.01" max="10000" step="0.01"')}${field('unit','Unidade','text',item?.unit||'travessas','required maxlength="40" placeholder="travessas, garrafas de 2 L…"')}${field('note','Porções, preparo ou restrições alimentares','text',item?.note||'','maxlength="500" placeholder="Ex.: serve 8 pessoas; sem leite"')}`,extra?'extra':'item')}
 function potluckCard(item,data){
  const claims=item.claims||[],reserved=claims.reduce((sum,c)=>sum+Number(c.quantity),0),remaining=Math.max(0,Number(item.quantity)-reserved),own=claims.find(c=>c.own),progress=Math.min(100,Math.round(reserved/Number(item.quantity)*100)),names=claims.map(c=>c.label).filter(Boolean),who=names.length?claims.map(c=>`${c.label} · ${Number(c.quantity).toLocaleString('pt-BR')} ${item.unit}`).join(' / '):'Ninguém escolheu ainda';
- return `<details class="potluck-item ${remaining===0?'potluck-covered':''}" data-potluck-item="${esc(item.id)}"><summary class="potluck-row"><span class="potluck-row-name"><strong>${esc(item.name)}</strong><small>${Number(item.quantity).toLocaleString('pt-BR')} ${esc(item.unit)} · ${esc(item.category)}${own?' · Você vai levar':''}</small></span><span class="potluck-row-who">${esc(who)}</span><span class="potluck-status ${remaining>0?'pending':'complete'}"><span aria-hidden="true">${remaining>0?'◷':'✓'}</span><span>${remaining>0?`Falta: ${remaining.toLocaleString('pt-BR')} ${esc(item.unit)}`:'Combinado'}</span></span>${data.can_choose&&(data.allow_extras||item.from_list)&&remaining>0&&!own?`<button type="button" class="button primary potluck-quick-claim" data-potluck-choose="${esc(item.id)}" aria-label="Eu levo ${esc(item.name)}">Eu levo</button>`:''}<span class="potluck-row-arrow" aria-hidden="true">⌄</span></summary><div class="potluck-item-details"><div class="potluck-quantity-summary"><span><strong>${reserved.toLocaleString('pt-BR')}</strong> de ${Number(item.quantity).toLocaleString('pt-BR')} ${esc(item.unit)} combinadas</span><b>${progress}%</b></div><div class="potluck-progress" role="progressbar" aria-label="Quantidade combinada de ${esc(item.name)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress}"><span style="width:${progress}%"></span></div>${item.note?`<p class="potluck-item-note">${esc(item.note)}</p>`:''}<ul class="potluck-claims">${claims.map(c=>`<li><div><strong>${esc(c.label)}</strong><small>${c.via_link?'Escolhido pelo link do WhatsApp':esc(c.responsible_name||'')} · ${c.scope==='family'?'Pelo casal / família':'Individual'} · ${Number(c.quantity)} ${esc(item.unit)} · ${c.delivered?'Entregue':'Combinou de levar'}${c.own?' · Você':''}</small></div>${c.own||data.organizer?`<div class="record-actions"><button type="button" class="button secondary small" data-potluck-deliver="${esc(c.id)}" data-value="${!c.delivered}">${c.delivered?'Desfazer entrega':'Marcar entregue'}</button><button type="button" class="button ghost small" data-potluck-unclaim="${esc(c.id)}">${c.own?'Desistir':'Retirar responsabilidade'}</button></div>`:''}</li>`).join('')||'<li>Ninguém escolheu ainda.</li>'}</ul><div class="record-actions">${data.can_choose&&(data.allow_extras||item.from_list)&&(remaining>0||own)?`<button type="button" class="button primary small" data-potluck-choose="${esc(item.id)}">${own?'Alterar o que vou levar':'Vou levar'}</button>`:''}${data.organizer?`<button type="button" class="button secondary small" data-potluck-edit="${esc(item.id)}">Editar item</button>${!claims.length?`<button type="button" class="button ghost small" data-potluck-delete="${esc(item.id)}">Excluir</button>`:''}`:''}</div></div></details>`
+ return `<details class="potluck-item ${remaining===0?'potluck-covered':''}" data-potluck-item="${esc(item.id)}"><summary class="potluck-row"><span class="potluck-row-name"><strong>${esc(item.name)}</strong><small>${Number(item.quantity).toLocaleString('pt-BR')} ${esc(item.unit)} · ${esc(item.category)}${own?' · Você vai levar':''}</small></span><span class="potluck-row-who">${esc(who)}</span><span class="potluck-status ${remaining>0?'pending':'complete'}"><span aria-hidden="true">${remaining>0?'◷':'✓'}</span><span>${remaining>0?`Falta: ${remaining.toLocaleString('pt-BR')} ${esc(item.unit)}`:'Combinado'}</span></span>${data.can_choose&&(data.allow_extras||item.from_list)&&remaining>0&&!own?`<button type="button" class="button primary potluck-quick-claim" data-potluck-choose="${esc(item.id)}" aria-label="Eu levo ${esc(item.name)}">Eu levo</button>`:''}<span class="potluck-row-arrow" aria-hidden="true">⌄</span></summary><div class="potluck-item-details"><div class="potluck-quantity-summary"><span><strong>${reserved.toLocaleString('pt-BR')}</strong> de ${Number(item.quantity).toLocaleString('pt-BR')} ${esc(item.unit)} combinadas</span><b>${progress}%</b></div><div class="potluck-progress" role="progressbar" aria-label="Quantidade combinada de ${esc(item.name)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress}"><span style="width:${progress}%"></span></div>${item.note?`<p class="potluck-item-note">${esc(item.note)}</p>`:''}<ul class="potluck-claims">${claims.map(c=>`<li><div><strong>${esc(c.label)}</strong><small>${c.via==='organizer'?'Anotado pelo organizador':c.via_link?'Escolhido pelo link do WhatsApp':esc(c.responsible_name||'')} · ${c.scope==='family'?'Pelo casal / família':'Individual'} · ${Number(c.quantity)} ${esc(item.unit)} · ${c.delivered?'Entregue':'Combinou de levar'}${c.own?' · Você':''}</small></div>${data.organizer&&(c.via==='link'||c.via==='organizer')&&!c.participant_ref?`<p class="potluck-not-in-event">Ainda não está no rateio.</p>`:''}${c.own||data.organizer?`<div class="record-actions">${data.organizer&&(c.via==='link'||c.via==='organizer')&&!c.participant_ref?`<button type="button" class="button primary small" data-potluck-include="${esc(c.label)}">Incluir no evento</button>`:''}<button type="button" class="button secondary small" data-potluck-deliver="${esc(c.id)}" data-value="${!c.delivered}">${c.delivered?'Desfazer entrega':'Marcar entregue'}</button><button type="button" class="button ghost small" data-potluck-unclaim="${esc(c.id)}">${c.own?'Desistir':'Retirar responsabilidade'}</button></div>`:''}</li>`).join('')||'<li>Ninguém escolheu ainda.</li>'}</ul><div class="record-actions">${data.can_choose&&(data.allow_extras||item.from_list)&&(remaining>0||own)?`<button type="button" class="button primary small" data-potluck-choose="${esc(item.id)}">${own?'Alterar o que vou levar':'Vou levar'}</button>`:''}${data.organizer&&remaining>0?`<button type="button" class="button secondary small" data-potluck-assign="${esc(item.id)}">Anotar para alguém</button>`:''}${data.organizer?`<button type="button" class="button secondary small" data-potluck-edit="${esc(item.id)}">Editar item</button>${!claims.length?`<button type="button" class="button ghost small" data-potluck-delete="${esc(item.id)}">Excluir</button>`:''}`:''}</div></div></details>`
 }
 function positionPotluck(section,guest){
  const host=guest?document.querySelector('.participant-portal'):document.querySelector('#app');if(!host)return;
@@ -90,7 +90,7 @@ async function decoratePotluck(force=false){
  if(data.mode==='off'){if(section.parentElement!==app||app.lastElementChild!==section)app.append(section);section.innerHTML=data.organizer?'<div class="section-head"><div><h2>Cada um leva</h2><p>Organize pratos, bebidas e itens por pessoa ou família.</p></div><button class="button secondary" type="button" data-potluck-settings>Ativar / configurar</button></div>':'';section.hidden=!data.organizer;return}
  section.hidden=false;positionPotluck(section,guest);if(!guest&&data.organizer&&!document.querySelector('[data-potluck-open]'))document.querySelector('#nav')?.insertAdjacentHTML('beforeend','<button type="button" class="nav" data-potluck-open><span>☷</span>Cada um leva</button>');const items=data.items||[],mine=items.filter(i=>i.claims.some(c=>c.own));
  const expanded=new Set([...section.querySelectorAll('[data-potluck-item][open]')].map(node=>node.dataset.potluckItem)),mineExpanded=section.querySelector('.potluck-mine')?.open;
- section.innerHTML=`<div class="section-head"><div><span class="potluck-eyebrow">CADA UM LEVA</span><h2>O que vamos levar</h2><p>${data.allow_extras?'Escolha um item ou acrescente o que você quer levar.':'Escolha entre os itens definidos pelo organizador. Itens fora da lista estão bloqueados.'}</p></div><div class="record-actions"><button type="button" class="button secondary small" data-potluck-refresh>Atualizar</button>${items.length?'<button type="button" class="button secondary small" data-potluck-share>Enviar lista no WhatsApp</button>':''}${data.organizer?'<button type="button" class="button secondary small" data-potluck-settings>Configurar</button><button type="button" class="button primary small" data-potluck-add>Adicionar à lista</button>':''}${data.can_choose&&data.allow_extras?'<button type="button" class="button secondary small" data-potluck-extra>Vou levar outra coisa</button>':''}</div></div><details class="potluck-mine" ${mine.length?'open':''}><summary>${mine.length?`Você vai levar ${mine.length} ${mine.length===1?'item':'itens'}`:'Você ainda não escolheu o que levar'}</summary>${mine.length?mine.map(i=>{const c=i.claims.find(c=>c.own);return `<p><b>${esc(i.name)}</b> · ${Number(c.quantity)} ${esc(i.unit)} · ${esc(c.label)} · ${c.delivered?'Entregue':'Combinado'}</p>`}).join(''):'<p>Você ainda não escolheu o que levar.</p>'}</details>${!data.can_choose?'<p class="notice info">Vincule seu cadastro a um participante para escolher o que levar.</p>':''}${items.length?`${potluckTabsMarkup(items)}<div class="potluck-grid" data-potluck-list>${potluckListMarkup(items,data)}</div>`:`<div class="potluck-grid"><p class="help">${data.allow_extras?'A lista está aberta. Seja a primeira pessoa a informar o que vai levar.':'O organizador ainda não adicionou itens à lista.'}</p></div>`}<p class="help">Pratos e itens levados não geram pagamentos, reembolsos ou créditos no rateio.</p>`;
+ section.innerHTML=`<div class="section-head"><div><span class="potluck-eyebrow">CADA UM LEVA</span><h2>O que vamos levar</h2><p>${data.allow_extras?'Escolha um item ou acrescente o que você quer levar.':'Escolha entre os itens definidos pelo organizador. Itens fora da lista estão bloqueados.'}</p></div><div class="record-actions"><button type="button" class="button secondary small" data-potluck-refresh>Atualizar</button>${items.length?'<button type="button" class="button secondary small" data-potluck-share>Enviar lista no WhatsApp</button>':''}${data.organizer?'<button type="button" class="button secondary small" data-potluck-settings>Configurar</button>'+(items.length?'<button type="button" class="button secondary small" data-potluck-assign>Anotar para alguém</button>':'')+'<button type="button" class="button primary small" data-potluck-add>Adicionar à lista</button>':''}${data.can_choose&&data.allow_extras?'<button type="button" class="button secondary small" data-potluck-extra>Vou levar outra coisa</button>':''}</div></div><details class="potluck-mine" ${mine.length?'open':''}><summary>${mine.length?`Você vai levar ${mine.length} ${mine.length===1?'item':'itens'}`:'Você ainda não escolheu o que levar'}</summary>${mine.length?mine.map(i=>{const c=i.claims.find(c=>c.own);return `<p><b>${esc(i.name)}</b> · ${Number(c.quantity)} ${esc(i.unit)} · ${esc(c.label)} · ${c.delivered?'Entregue':'Combinado'}</p>`}).join(''):'<p>Você ainda não escolheu o que levar.</p>'}</details>${!data.can_choose?'<p class="notice info">Vincule seu cadastro a um participante para escolher o que levar.</p>':''}${items.length?`${potluckTabsMarkup(items)}<div class="potluck-grid" data-potluck-list>${potluckListMarkup(items,data)}</div>`:`<div class="potluck-grid"><p class="help">${data.allow_extras?'A lista está aberta. Seja a primeira pessoa a informar o que vai levar.':'O organizador ainda não adicionou itens à lista.'}</p></div>`}<p class="help">Pratos e itens levados não geram pagamentos, reembolsos ou créditos no rateio.</p>`;
  section.querySelectorAll('[data-potluck-item]').forEach(node=>node.open=expanded.has(node.dataset.potluckItem));if(mineExpanded)section.querySelector('.potluck-mine').open=true;
  }catch(error){if(section.isConnected&&key===potluckContext())section.innerHTML='<p class="notice warn">Não foi possível consultar a lista online.</p><button type="button" class="button secondary" data-potluck-refresh>Tentar novamente</button>'}
 }
@@ -156,3 +156,101 @@ window.addEventListener('click',async event=>{
   button.disabled=true;const link=await potluckShareLink(true);if(button.isConnected)button.disabled=false;
   toast(link?'Novo link gerado. Use “Enviar lista no WhatsApp” para mandar no grupo.':'Não foi possível gerar o link agora.',link?'':'error');
 },true);
+
+// Organizador: anotar o que alguém vai levar (combinado fora do app) e incluir no evento quem escolheu só com o nome.
+function potluckMissingFeature(error){
+  if(error?.code==='PGRST202'||/could not find the function|does not exist/i.test(error?.message||'')){toast('Este recurso precisa da atualização do banco de dados (migration 20261203120000). Peça para aplicá-la no Supabase.','error');return true}
+  return false;
+}
+function potluckFold(value){return String(value||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim()}
+function potluckAssignForm(itemId=''){
+  const items=(potluckState?.items||[]).filter(item=>potluckRemaining(item)>0||item.id===itemId);
+  const everyone=people().slice().sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
+  const rows=potluckCategoryOrder(items).map(c=>`<h4 class="potluck-group-title">${esc(c)}</h4>${items.filter(i=>potluckCategoryOf(i)===c).map(item=>{const left=potluckRemaining(item);return `<label class="potluck-assign-row"><input type="checkbox" name="item" value="${esc(item.id)}" ${item.id===itemId?'checked':''}><span><b>${esc(item.name)}</b><small>Falta ${left.toLocaleString('pt-BR')} ${esc(item.unit)}</small></span><input type="number" name="qty_${esc(item.id)}" value="${left||1}" min="0.01" max="${left||item.quantity}" step="0.01" inputmode="decimal" aria-label="Quantidade de ${esc(item.name)}"></label>`}).join('')}`).join('');
+  modal('Anotar para alguém','Para quem combinou com você fora do app (ex.: no WhatsApp).',`<form id="potluck-assign-form"><div class="stack"><label class="field"><span>Quem vai levar?</span><select name="person_ref" required><option value="">Selecione</option>${everyone.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}<option value="__other__">Outra pessoa (escrever o nome)</option></select></label><label class="field" data-potluck-other-name hidden><span>Nome</span><input name="person_name" maxlength="100" placeholder="Ex.: Tio Beto"></label><p class="help">Pessoa que não está no evento fica anotada só com o nome; depois você pode incluí-la no rateio.</p><div class="potluck-assign-list">${rows||'<p class="help">Todos os itens já têm quem leve.</p>'}</div><div class="actions"><button type="button" class="button secondary" data-close>Cancelar</button><button class="button primary">Anotar</button></div></div></form>`);
+}
+function potluckIncludeForm(label){
+  const item=trip(),groupId=item?.groupId,folded=potluckFold(label),inEvent=people(),memberIds=new Set(inEvent.map(p=>p.memberId));
+  const sameGroup=(db.members||[]).filter(m=>m.groupId===groupId&&!memberIds.has(m.id)&&m.active!==false);
+  const otherGroups=(db.groups||[]).filter(g=>g.id!==groupId).map(g=>({group:g,members:(db.members||[]).filter(m=>m.groupId===g.id&&m.active!==false)})).filter(x=>x.members.length);
+  const guess=[...inEvent.map(p=>['person:'+p.id,p.name]),...sameGroup.map(m=>['member:'+m.id,m.name]),...otherGroups.flatMap(x=>x.members.map(m=>['other:'+m.id,m.name]))].find(([,name])=>potluckFold(name)===folded||potluckFold(name).split(/\s+/).includes(folded))?.[0]||'';
+  const option=([value,name])=>`<option value="${esc(value)}" ${value===guess?'selected':''}>${esc(name)}</option>`;
+  modal(`Incluir ${label} no evento`,'A pessoa passa a participar do evento e do rateio.',`<form id="potluck-include-form" data-label="${esc(label)}"><div class="stack">
+   <label class="potluck-include-choice"><input type="radio" name="mode" value="existing" ${guess?'checked':''}> <b>Já está cadastrada</b></label>
+   <label class="field"><span>Escolha a pessoa</span><select name="existing"><option value="">Selecione</option>${inEvent.length?`<optgroup label="Já está neste evento">${inEvent.map(p=>option(['person:'+p.id,p.name])).join('')}</optgroup>`:''}${sameGroup.length?`<optgroup label="No grupo deste evento">${sameGroup.map(m=>option(['member:'+m.id,m.name])).join('')}</optgroup>`:''}${otherGroups.map(x=>`<optgroup label="No grupo ${esc(x.group.name)}">${x.members.map(m=>option(['other:'+m.id,m.name])).join('')}</optgroup>`).join('')}</select></label>
+   <label class="potluck-include-choice"><input type="radio" name="mode" value="new" ${guess?'':'checked'}> <b>Pessoa nova</b></label>
+   <div class="form-grid">${field('newName','Nome','text',label,'maxlength="80"')}<label class="field"><span>Faixa etária</span><select name="newType"><option value="adult">Adulto</option><option value="child">Criança</option></select></label></div>
+   <label class="check"><input type="checkbox" name="contributes" checked> Entra no rateio dos gastos</label>
+   <p class="help">Para a pessoa acompanhar o evento com a própria conta, depois envie o acesso individual em Pessoas → Participantes.</p>
+   <div class="actions"><button type="button" class="button secondary" data-close>Cancelar</button><button class="button primary">Incluir no evento</button></div></div></form>`);
+}
+window.addEventListener('click',event=>{
+  const assign=event.target.closest('[data-potluck-assign]'),include=event.target.closest('[data-potluck-include]');
+  if(!assign&&!include)return;
+  event.preventDefault();event.stopImmediatePropagation();
+  if(!potluckState?.organizer)return;
+  if(assign)return potluckAssignForm(assign.dataset.potluckAssign||'');
+  potluckIncludeForm(include.dataset.potluckInclude);
+},true);
+window.addEventListener('change',event=>{
+  const select=event.target.closest('#potluck-assign-form [name=person_ref]');if(!select)return;
+  const wrap=select.form.querySelector('[data-potluck-other-name]');wrap.hidden=select.value!=='__other__';wrap.querySelector('input').required=!wrap.hidden;if(!wrap.hidden)wrap.querySelector('input').focus();
+});
+window.addEventListener('submit',async event=>{
+  const form=event.target;
+  if(form.id==='potluck-assign-form'){
+    event.preventDefault();event.stopImmediatePropagation();
+    const data=new FormData(form),ref=data.get('person_ref'),other=ref==='__other__';
+    const person=other?null:people().find(p=>p.id===ref),name=other?String(data.get('person_name')||'').trim():person?.name;
+    if(!name)return toast('Escolha quem vai levar.','error');
+    const selections=data.getAll('item').map(id=>({item_id:id,quantity:Number(String(data.get('qty_'+id)||'').replace(',','.'))}));
+    if(!selections.length)return toast('Marque pelo menos um item.','error');
+    form.querySelector('.primary').disabled=true;
+    const {data:result,error}=await juntoOnline.client.rpc('claim_potluck_for_person',{target_trip:purchaseTripId(),person_ref:other?'':ref,person_name:name,selections});
+    if(error){form.querySelector('.primary').disabled=false;if(!potluckMissingFeature(error))potluckFailure({message:String(error.message||'').startsWith('not enough remaining')?'not enough remaining':error.message});return}
+    potluckState=result;closeModal();toast(`Anotado: ${name} vai levar ${selections.length} ${selections.length===1?'item':'itens'}.`);await decoratePotluck(true);
+    return;
+  }
+  if(form.id!=='potluck-include-form')return;
+  event.preventDefault();event.stopImmediatePropagation();
+  const data=new FormData(form),label=form.dataset.label,current=trip();if(!current)return;
+  let person=null;
+  if(data.get('mode')==='existing'){
+    const [kind,id]=String(data.get('existing')||'').split(':');if(!id)return toast('Escolha a pessoa cadastrada.','error');
+    if(kind==='person')person=people().find(p=>p.id===id);
+    else{
+      let memberId=id;
+      if(kind==='other'){
+        // Pessoa de outro grupo seu: entra no grupo deste evento como cópia ligada ao cadastro original.
+        const source=db.members.find(m=>m.id===id);if(!source)return;
+        const existing=db.members.find(m=>m.groupId===current.groupId&&(m.linkedMemberId===source.id||m.id===source.linkedMemberId));
+        if(existing)memberId=existing.id;
+        else{const copy={id:uid(),groupId:current.groupId,name:source.name,nickname:source.nickname||'',email:source.email||'',phone:source.phone||'',birthDate:source.birthDate||'',active:true,linkedMemberId:source.id,createdAt:new Date().toISOString()};db.members.push(copy);memberId=copy.id}
+      }
+      addMembersToTrip([memberId]);person=people().find(p=>p.memberId===memberId);
+    }
+  }else{
+    const name=String(data.get('newName')||'').trim().replace(/\s+/g,' ');if(name.length<2)return toast('Informe o nome da pessoa.','error');
+    const member={id:uid(),groupId:current.groupId,name,nickname:'',email:'',phone:'',birthDate:'',active:true,createdAt:new Date().toISOString()};
+    db.members.push(member);addMembersToTrip([member.id]);person=people().find(p=>p.memberId===member.id);
+    if(person&&data.get('newType')==='child')person.participantType='child';
+  }
+  if(!person)return toast('Não foi possível incluir a pessoa.','error');
+  if(data.get('mode')!=='existing'||!data.has('contributes'))person.contributes=data.has('contributes');
+  if(typeof syncSimplePeoplePlan==='function')syncSimplePeoplePlan();
+  form.querySelector('.primary').disabled=true;
+  commit(`${person.name} agora participa do evento.`);
+  const {data:result,error}=await juntoOnline.client.rpc('assign_potluck_name',{target_trip:purchaseTripId(),old_label:label,participant_ref:person.id,new_label:person.name});
+  if(error){form.querySelector('.primary').disabled=false;if(!potluckMissingFeature(error))toast('A pessoa foi incluída, mas não foi possível atualizar a lista. Tente “Atualizar”.','error');return}
+  potluckState=result;closeModal();await decoratePotluck(true);
+},true);
+// Incluir no evento: marcar a opção conforme o campo usado.
+window.addEventListener('input',event=>{
+  const form=event.target.closest('#potluck-include-form');if(!form)return;
+  const mode=event.target.name==='existing'?'existing':['newName','newType'].includes(event.target.name)?'new':'';
+  if(mode)form.querySelector(`[name=mode][value=${mode}]`).checked=true;
+});
+window.addEventListener('change',event=>{
+  const form=event.target.closest('#potluck-include-form');if(!form||!['existing','newType'].includes(event.target.name))return;
+  form.querySelector(`[name=mode][value=${event.target.name==='existing'?'existing':'new'}]`).checked=true;
+});
