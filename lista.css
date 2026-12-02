@@ -73,3 +73,11 @@ button{font:inherit;color:inherit}
 .lista-done h1{margin:0 0 6px;font-size:28px}
 .lista-done .lista-summary{text-align:left}
 button:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
+.lista-card{margin:16px 0;padding:16px 18px;border-radius:18px;background:#fff;border:2px solid var(--line);text-align:left}
+.lista-card h2{margin:0 0 6px;font-size:20px}.lista-card p{margin:0 0 12px;color:var(--muted)}
+.lista-card.join{background:#eef2ff;border-color:#c9d4fb}
+.lista-whatsapp{display:flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;background:#1d7a4d}
+.lista-secondary{display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;padding:12px 20px;border-radius:16px;border:2px solid var(--primary);background:#fff;color:var(--primary);font-size:19px;font-weight:700;text-decoration:none;cursor:pointer}
+.lista-done .lista-secondary{margin-top:8px}
+.lista-hello{margin:4px 0 12px;font-size:19px}
+.lista-banner{display:block;margin:4px 0 14px;padding:14px 18px;border-radius:16px;background:#eef2ff;border:2px solid #c9d4fb;color:var(--primary);font-weight:700;text-decoration:none}
