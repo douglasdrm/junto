@@ -8,6 +8,10 @@
     {
       "source": "/convite",
       "destination": "/api/invite-preview"
+    },
+    {
+      "source": "/lista",
+      "destination": "/lista.html"
     }
   ],
   "headers": [

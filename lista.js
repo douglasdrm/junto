@@ -1,0 +1,195 @@
+'use strict';
+/* Página pública "O que você vai levar?" (link enviado no WhatsApp). Sem login:
+   1) a pessoa vê a lista e toca nos itens (pode escolher vários);
+   2) informa o nome — escolhendo entre os participantes do evento ou digitando um nome novo;
+   3) confirma. O aparelho lembra o nome e permite desistir das próprias escolhas.
+   Usa só as funções get/claim/unclaim_potluck_by_link; não lê nenhum outro dado. */
+
+const listaToken=new URLSearchParams(location.search).get('t')||'';
+const listaStore={
+  get(key){try{return JSON.parse(localStorage.getItem(key)||'null')}catch{return null}},
+  set(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch{}},
+  remove(key){try{localStorage.removeItem(key)}catch{}},
+};
+const lista={data:null,selected:new Map(),step:'items',tab:'all',busy:false,error:'',done:null};
+
+function listaEsc(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function listaNumber(value){return Number(value).toLocaleString('pt-BR',{maximumFractionDigits:2})}
+function listaFold(value){return String(value||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim()}
+
+function listaDevice(){
+  let key=listaStore.get('junto_lista_device');
+  if(typeof key!=='string'||!/^[a-f0-9]{64}$/.test(key)){
+    const bytes=new Uint8Array(32);crypto.getRandomValues(bytes);
+    key=[...bytes].map(b=>b.toString(16).padStart(2,'0')).join('');listaStore.set('junto_lista_device',key);
+  }
+  return key;
+}
+function listaPersonKey(){return 'junto_lista_person:'+listaToken.slice(0,16)}
+function listaPerson(){const value=listaStore.get(listaPersonKey());return value&&typeof value.name==='string'?value:null}
+
+async function listaRpc(name,args){
+  const config=window.JUNTO_SUPABASE_CONFIG||{};
+  if(!config.url||!config.publishableKey)throw new Error('config');
+  const response=await fetch(`${config.url}/rest/v1/rpc/${name}`,{method:'POST',headers:{apikey:config.publishableKey,'Content-Type':'application/json'},body:JSON.stringify(args)});
+  const body=await response.json().catch(()=>null);
+  if(!response.ok){const error=new Error(body?.message||'request failed');error.status=response.status;throw error}
+  return body;
+}
+
+async function listaLoad(){
+  if(!/^[a-f0-9]{64}$/.test(listaToken)){lista.data={status:'invalid'};return listaRender()}
+  try{lista.data=await listaRpc('get_potluck_by_link',{raw_token:listaToken,device_key:listaDevice()})}
+  catch{lista.data={status:'offline'}}
+  // Itens que deixaram de ter vaga saem da seleção.
+  for(const [id,quantity] of lista.selected){const item=listaItem(id);if(!item||item.remaining<=0)lista.selected.delete(id);else if(quantity>item.remaining)lista.selected.set(id,item.remaining)}
+  listaRender();
+}
+
+function listaItem(id){return (lista.data?.items||[]).find(item=>item.id===id)}
+function listaCategories(items){
+  const preferred=['Pratos principais','Acompanhamentos','Sobremesas','Bebidas'];
+  const all=[...new Set(items.map(item=>item.category||'Outros'))];
+  return [...preferred.filter(c=>all.includes(c)),...all.filter(c=>!preferred.includes(c)&&c!=='Outros').sort((a,b)=>a.localeCompare(b,'pt-BR')),...(all.includes('Outros')?['Outros']:[])];
+}
+function listaDate(value){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(value||''))return '';
+  const [y,m,d]=value.split('-').map(Number);
+  const text=new Date(y,m-1,d).toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
+  return text.charAt(0).toUpperCase()+text.slice(1);
+}
+
+function listaMineMarkup(){
+  const mine=(lista.data.items||[]).flatMap(item=>item.claims.filter(c=>c.mine).map(c=>({item,claim:c})));
+  if(!mine.length)return '';
+  return `<section class="lista-mine"><h2>Você vai levar</h2>${mine.map(({item,claim})=>`<div class="lista-mine-row"><span><b>${listaEsc(item.name)}</b> · ${listaNumber(claim.quantity)} ${listaEsc(item.unit)}</span><button type="button" class="lista-link-button" data-unclaim="${listaEsc(claim.id)}">Desistir</button></div>`).join('')}</section>`;
+}
+
+function listaItemsMarkup(){
+  const items=lista.data.items||[],categories=listaCategories(items);
+  const visible=items.filter(item=>lista.tab==='all'||(lista.tab==='open'?item.remaining>0:(item.category||'Outros')===lista.tab));
+  const open=items.filter(item=>item.remaining>0).length;
+  const tab=(value,label,count)=>`<button type="button" class="lista-tab ${lista.tab===value?'active':''}" aria-pressed="${lista.tab===value}" data-tab="${listaEsc(value)}">${listaEsc(label)} <span>${count}</span></button>`;
+  const card=item=>{
+    const chosen=lista.selected.has(item.id),qty=lista.selected.get(item.id)||0,full=item.remaining<=0,canChoose=item.can_choose&&!full;
+    const who=item.claims.map(c=>c.label).filter(Boolean);
+    return `<article class="lista-item ${chosen?'chosen':''} ${full?'full':''}">
+      <button type="button" class="lista-item-main" data-toggle="${listaEsc(item.id)}" ${canChoose?'':'disabled'} aria-pressed="${chosen}">
+        <span class="lista-check" aria-hidden="true">${chosen?'✓':''}</span>
+        <span class="lista-item-text"><b>${listaEsc(item.name)}</b>
+          <small>${full?`✓ Já tem quem leve${who.length?': '+listaEsc(who.join(', ')):''}`:`Falta: ${listaNumber(item.remaining)} ${listaEsc(item.unit)}${who.length?` · já vão levar: ${listaEsc(who.join(', '))}`:''}`}</small>
+          ${item.note?`<small class="lista-note">${listaEsc(item.note)}</small>`:''}
+        </span>
+      </button>
+      ${chosen&&item.remaining>1?`<div class="lista-qty"><span>Quanto você leva?</span><button type="button" data-qty="${listaEsc(item.id)}" data-step="-1" aria-label="Menos">−</button><label class="lista-qty-input"><input type="number" inputmode="decimal" min="1" max="${item.remaining}" step="1" value="${qty}" data-qty-input="${listaEsc(item.id)}" aria-label="Quantidade de ${listaEsc(item.name)}"> ${listaEsc(item.unit)}</label><button type="button" data-qty="${listaEsc(item.id)}" data-step="1" aria-label="Mais">+</button></div>`:''}
+    </article>`;
+  };
+  const groups=lista.tab==='all'||lista.tab==='open'
+    ?listaCategories(visible).map(c=>`<h3 class="lista-group">${listaEsc(c)}</h3>${visible.filter(item=>(item.category||'Outros')===c).map(card).join('')}`).join('')
+    :visible.map(card).join('');
+  const count=lista.selected.size;
+  return `<h1 class="lista-question">O que você vai levar?</h1><p class="lista-hint">Toque nos itens. Pode escolher mais de um.</p>
+    <nav class="lista-tabs" aria-label="Categorias">${tab('all','Todos',items.length)}${open&&open<items.length?tab('open','Falta alguém',open):''}${categories.length>1?categories.map(c=>tab(c,c,items.filter(item=>(item.category||'Outros')===c).length)).join(''):''}</nav>
+    <div class="lista-items">${groups||'<p class="lista-notice">Nada por aqui.</p>'}</div>
+    <div class="lista-bar ${count?'show':''}"><button type="button" class="lista-primary" data-next ${count?'':'disabled'}>${count?`Continuar · ${count} ${count===1?'item':'itens'}`:'Escolha um item'}</button></div>`;
+}
+
+function listaNameMarkup(){
+  const person=listaPerson();
+  const items=[...lista.selected].map(([id,q])=>{const item=listaItem(id);return item?`<li><b>${listaEsc(item.name)}</b> · ${listaNumber(q)} ${listaEsc(item.unit)}</li>`:''}).join('');
+  return `<button type="button" class="lista-back" data-back>← Voltar para a lista</button>
+    <h1 class="lista-question">Qual é o seu nome?</h1>
+    <ul class="lista-summary">${items}</ul>
+    ${person?`<button type="button" class="lista-person remembered" data-person-ref="${listaEsc(person.ref||'')}" data-person-name="${listaEsc(person.name)}">Sou <b>${listaEsc(person.name)}</b></button><p class="lista-hint">Não é você? Digite seu nome abaixo.</p>`:'<p class="lista-hint">Comece a digitar e toque no seu nome.</p>'}
+    <label class="lista-label" for="lista-name">Seu nome</label>
+    <input id="lista-name" class="lista-input" autocomplete="name" maxlength="60" placeholder="Ex.: Maria" value="">
+    <div class="lista-people" data-people></div>`;
+}
+
+function listaPeopleMarkup(text){
+  const query=listaFold(text),people=lista.data.people||[];
+  const matches=query?people.filter(p=>listaFold(p.name).split(/\s+/).some(part=>part.startsWith(query))||listaFold(p.name).includes(query)):people;
+  const exact=people.some(p=>listaFold(p.name)===query);
+  const buttons=matches.slice(0,12).map(p=>`<button type="button" class="lista-person" data-person-ref="${listaEsc(p.ref)}" data-person-name="${listaEsc(p.name)}">${listaEsc(p.name)}</button>`).join('');
+  const clean=String(text||'').trim().replace(/\s+/g,' ');
+  // "Nome novo" só quando nada bate ou já foram digitadas 3 letras (evita confundir no começo da digitação).
+  const newName=clean.length>=2&&!exact&&(!matches.length||clean.length>=3)?`<button type="button" class="lista-person new" data-person-ref="" data-person-name="${listaEsc(clean)}">Meu nome não está na lista: usar “${listaEsc(clean)}”</button>`:'';
+  return buttons+newName||(query?'':'<p class="lista-hint">Digite seu nome.</p>');
+}
+
+function listaRender(){
+  const root=document.getElementById('lista'),data=lista.data;
+  if(!data)return;
+  if(data.status==='invalid'){root.innerHTML='<div class="lista-notice"><h1>Link inválido</h1><p>Este link não existe mais. Peça um novo link para quem está organizando.</p></div>';return}
+  if(data.status==='offline'){root.innerHTML='<div class="lista-notice"><h1>Sem conexão</h1><p>Não foi possível carregar a lista.</p><button type="button" class="lista-primary" data-reload>Tentar de novo</button></div>';return}
+  const head=`<header class="lista-event"><h2>${listaEsc(data.name)}</h2>${listaDate(data.date)?`<p>${listaEsc(listaDate(data.date))}</p>`:''}</header>`;
+  if(data.status==='closed'){root.innerHTML=head+'<div class="lista-notice"><p>A lista ainda não está aberta. Volte mais tarde.</p></div>';return}
+  const error=lista.error?`<p class="lista-error" role="alert">${listaEsc(lista.error)}</p>`:'';
+  if(lista.done){
+    root.innerHTML=head+`<section class="lista-done"><div class="lista-done-icon" aria-hidden="true">✓</div><h1>Pronto, ${listaEsc(lista.done.name)}!</h1><p>Anotamos que você vai levar:</p><ul class="lista-summary">${lista.done.items.map(i=>`<li><b>${listaEsc(i.name)}</b> · ${listaNumber(i.quantity)} ${listaEsc(i.unit)}</li>`).join('')}</ul><button type="button" class="lista-primary" data-again>Ver a lista</button></section>`;
+    root.querySelector('h1')?.focus?.();return;
+  }
+  if(lista.step==='name'){
+    root.innerHTML=head+error+listaNameMarkup();
+    const input=root.querySelector('#lista-name'),people=root.querySelector('[data-people]');
+    people.innerHTML=listaPeopleMarkup('');
+    input.addEventListener('input',()=>{people.innerHTML=listaPeopleMarkup(input.value)});
+    if(!listaPerson())input.focus();
+    return;
+  }
+  root.innerHTML=head+error+listaMineMarkup()+listaItemsMarkup();
+}
+
+async function listaSubmit(ref,name){
+  if(lista.busy)return;lista.busy=true;lista.error='';
+  const selections=[...lista.selected].map(([item_id,quantity])=>({item_id,quantity}));
+  const chosen=selections.map(s=>({...listaItem(s.item_id),quantity:s.quantity}));
+  document.querySelectorAll('[data-person-ref]').forEach(button=>button.disabled=true);
+  try{
+    lista.data=await listaRpc('claim_potluck_by_link',{raw_token:listaToken,person_ref:ref||'',person_name:ref?null:name,selections,device_key:listaDevice()});
+    listaStore.set(listaPersonKey(),{ref:ref||'',name});
+    lista.done={name,items:chosen};lista.selected.clear();lista.step='items';
+  }catch(error){
+    const message=String(error.message||'');
+    lista.error=message.startsWith('not enough remaining')?`Alguém escolheu ${message.split(': ')[1]||'um desses itens'} agora há pouco. Confira o que ainda falta.`
+      :message==='invalid name'?'Digite seu nome com pelo menos 2 letras.'
+      :message==='too many requests'?'Muitas escolhas agora. Espere um minuto e tente de novo.'
+      :'Não foi possível salvar. Confira a internet e tente de novo.';
+    if(message.startsWith('not enough remaining')){lista.step='items';await listaLoad();lista.busy=false;return}
+  }finally{lista.busy=false}
+  listaRender();
+}
+
+document.addEventListener('click',async event=>{
+  const target=event.target.closest('button');if(!target)return;
+  if(target.matches('[data-reload]'))return listaLoad();
+  if(target.matches('[data-tab]')){lista.tab=target.dataset.tab;return listaRender()}
+  if(target.matches('[data-toggle]')){
+    const item=listaItem(target.dataset.toggle);if(!item)return;
+    lista.selected.has(item.id)?lista.selected.delete(item.id):lista.selected.set(item.id,item.remaining);lista.error='';
+    return listaRender();
+  }
+  if(target.matches('[data-qty]')){
+    const item=listaItem(target.dataset.qty),step=Number(target.dataset.step);if(!item)return;
+    const next=Math.min(item.remaining,Math.max(1,(lista.selected.get(item.id)||1)+step));lista.selected.set(item.id,next);return listaRender();
+  }
+  if(target.matches('[data-next]')){if(lista.selected.size){lista.step='name';lista.error='';listaRender();scrollTo(0,0)}return}
+  if(target.matches('[data-back]')){lista.step='items';lista.error='';return listaRender()}
+  if(target.matches('[data-person-ref]'))return listaSubmit(target.dataset.personRef,target.dataset.personName);
+  if(target.matches('[data-again]')){lista.done=null;return listaRender()}
+  if(target.matches('[data-unclaim]')){
+    if(!confirm('Desistir deste item? Ele volta a ficar disponível para outra pessoa.'))return;
+    try{lista.data=await listaRpc('unclaim_potluck_by_link',{raw_token:listaToken,claim_id:target.dataset.unclaim,device_key:listaDevice()});lista.error=''}
+    catch{lista.error='Não foi possível desistir agora. Tente de novo.'}
+    listaRender();
+  }
+});
+
+document.addEventListener('change',event=>{
+  const input=event.target.closest('[data-qty-input]');if(!input)return;
+  const item=listaItem(input.dataset.qtyInput);if(!item)return;
+  const value=Math.round(Number(String(input.value).replace(',','.'))*100)/100;
+  lista.selected.set(item.id,Math.min(item.remaining,Math.max(1,Number.isFinite(value)?value:1)));listaRender();
+});
+
+listaLoad();
