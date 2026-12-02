@@ -3,9 +3,12 @@
    1) a pessoa vê a lista e toca nos itens (pode escolher vários);
    2) informa o nome — escolhendo entre os participantes do evento ou digitando um nome novo;
    3) confirma. O aparelho lembra o nome e permite desistir das próprias escolhas.
-   Usa só as funções get/claim/unclaim_potluck_by_link; não lê nenhum outro dado. */
+   Depois da primeira escolha a pessoa recebe um link pessoal (?g=): de qualquer celular vê, troca e
+   desiste do que vai levar, e pode pedir para participar do evento com a conta do Juntô.
+   Usa só as funções *_potluck_by_link e *_potluck_by_guest; não lê nenhum outro dado. */
 
-const listaToken=new URLSearchParams(location.search).get('t')||'';
+const listaParams=new URLSearchParams(location.search),listaToken=listaParams.get('t')||'',listaGuestToken=listaParams.get('g')||'';
+const listaGuest=/^[a-f0-9]{64}$/.test(listaGuestToken);
 const listaStore={
   get(key){try{return JSON.parse(localStorage.getItem(key)||'null')}catch{return null}},
   set(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch{}},
@@ -27,6 +30,23 @@ function listaDevice(){
 }
 function listaPersonKey(){return 'junto_lista_person:'+listaToken.slice(0,16)}
 function listaPerson(){const value=listaStore.get(listaPersonKey());return value&&typeof value.name==='string'?value:null}
+// Link pessoal guardado neste aparelho (vindo do link do grupo) ou o da própria página (?g=).
+function listaGuestKey(){return 'junto_lista_guest:'+listaToken.slice(0,16)}
+function listaSavedGuest(){if(listaGuest)return {token:listaGuestToken,name:lista.data?.guest?.name||''};const value=listaStore.get(listaGuestKey());return value&&/^[a-f0-9]{64}$/.test(value.token||'')?value:null}
+function listaGuestUrl(token){return `${location.origin}/lista?g=${token}`}
+function listaGuestMarkup(){
+  const saved=listaSavedGuest();if(!saved)return '';
+  const url=listaGuestUrl(saved.token),text=`Meu link da lista “${lista.data?.name||'do evento'}” no Juntô, para ver ou trocar o que eu vou levar: ${url}`;
+  return `<section class="lista-card"><h2>Seu link pessoal</h2><p>Guarde este link: com ele você vê ou troca o que vai levar, de qualquer celular.</p><a class="lista-primary lista-whatsapp" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">Mandar para mim no WhatsApp</a><button type="button" class="lista-link-button" data-copy-link="${listaEsc(url)}">Copiar link</button></section>`;
+}
+function listaJoinMarkup(){
+  const saved=listaSavedGuest();if(!saved)return '';
+  const guest=lista.data?.guest||{};
+  if(guest.member||guest.join_status==='approved')return `<section class="lista-card join"><h2>Você participa deste evento</h2><p>Acompanhe tudo pela sua conta do Juntô.</p><a class="lista-secondary" href="/">Abrir o Juntô</a></section>`;
+  if(guest.join_status==='requested')return `<section class="lista-card join"><h2>Pedido enviado</h2><p>Assim que o organizador aprovar, o evento aparece na sua conta do Juntô.</p></section>`;
+  if(guest.join_status==='rejected')return '';
+  return `<section class="lista-card join"><h2>Vai ao evento?</h2><p>Entre com sua conta do Juntô (ou crie uma, é grátis) e peça para participar. O organizador aprova e você acompanha o evento por lá.</p><a class="lista-secondary" href="/?participar=${saved.token}">Participar pelo Juntô</a></section>`;
+}
 
 async function listaRpc(name,args){
   const config=window.JUNTO_SUPABASE_CONFIG||{};
@@ -38,8 +58,8 @@ async function listaRpc(name,args){
 }
 
 async function listaLoad(){
-  if(!/^[a-f0-9]{64}$/.test(listaToken)){lista.data={status:'invalid'};return listaRender()}
-  try{lista.data=await listaRpc('get_potluck_by_link',{raw_token:listaToken,device_key:listaDevice()})}
+  if(!listaGuest&&!/^[a-f0-9]{64}$/.test(listaToken)){lista.data={status:'invalid'};return listaRender()}
+  try{lista.data=listaGuest?await listaRpc('get_potluck_by_guest',{guest_token:listaGuestToken}):await listaRpc('get_potluck_by_link',{raw_token:listaToken,device_key:listaDevice()})}
   catch{lista.data={status:'offline'}}
   // Itens que deixaram de ter vaga saem da seleção.
   for(const [id,quantity] of lista.selected){const item=listaItem(id);if(!item||item.remaining<=0)lista.selected.delete(id);else if(quantity>item.remaining)lista.selected.set(id,item.remaining)}
@@ -110,7 +130,7 @@ function listaItemsMarkup(){
   return `<h1 class="lista-question">O que você vai levar?</h1><p class="lista-hint">Toque nos itens. Pode escolher mais de um.</p>
     ${filter}
     <div class="lista-items">${groups||'<p class="lista-notice">Nada por aqui.</p>'}</div>
-    <div class="lista-bar ${count?'show':''}"><button type="button" class="lista-primary" data-next ${count?'':'disabled'}>${count?`Continuar · ${count} ${count===1?'item':'itens'}`:'Escolha um item'}</button></div>`;
+    <div class="lista-bar ${count?'show':''}"><button type="button" class="lista-primary" data-next ${count?'':'disabled'}>${count?`${listaGuest?'Confirmar':'Continuar'} · ${count} ${count===1?'item':'itens'}`:'Escolha um item'}</button></div>`;
 }
 
 function listaNameMarkup(){
@@ -145,7 +165,7 @@ function listaRender(){
   if(data.status==='closed'){root.innerHTML=head+'<div class="lista-notice"><p>A lista ainda não está aberta. Volte mais tarde.</p></div>';return}
   const error=lista.error?`<p class="lista-error" role="alert">${listaEsc(lista.error)}</p>`:'';
   if(lista.done){
-    root.innerHTML=head+`<section class="lista-done"><div class="lista-done-icon" aria-hidden="true">✓</div><h1>Pronto, ${listaEsc(lista.done.name)}!</h1><p>Anotamos que você vai levar:</p><ul class="lista-summary">${lista.done.items.map(i=>`<li><b>${listaEsc(i.name)}</b> · ${listaNumber(i.quantity)} ${listaEsc(i.unit)}</li>`).join('')}</ul><button type="button" class="lista-primary" data-again>Ver a lista</button></section>`;
+    root.innerHTML=head+`<section class="lista-done"><div class="lista-done-icon" aria-hidden="true">✓</div><h1>Pronto, ${listaEsc(lista.done.name)}!</h1><p>Anotamos que você vai levar:</p><ul class="lista-summary">${lista.done.items.map(i=>`<li><b>${listaEsc(i.name)}</b> · ${listaNumber(i.quantity)} ${listaEsc(i.unit)}</li>`).join('')}</ul>${listaGuestMarkup()}${listaJoinMarkup()}<button type="button" class="lista-secondary" data-again>Ver a lista</button></section>`;
     root.querySelector('h1')?.focus?.();return;
   }
   if(lista.step==='name'){
@@ -156,7 +176,10 @@ function listaRender(){
     if(!listaPerson())input.focus();
     return;
   }
-  root.innerHTML=head+error+listaMineMarkup()+listaItemsMarkup();
+  const saved=listaSavedGuest();
+  const intro=listaGuest?`<p class="lista-hello">Olá, <b>${listaEsc(data.guest?.name||'')}</b>! Aqui você vê, troca ou desiste do que vai levar.</p>`
+    :saved?`<a class="lista-banner" href="${listaEsc(listaGuestUrl(saved.token))}">Ver ou trocar o que eu (${listaEsc(saved.name)}) vou levar →</a>`:'';
+  root.innerHTML=head+error+intro+listaMineMarkup()+listaItemsMarkup()+(listaGuest?listaJoinMarkup()+listaGuestMarkup():'');
 }
 
 async function listaSubmit(ref,name){
@@ -165,8 +188,12 @@ async function listaSubmit(ref,name){
   const chosen=selections.map(s=>({...listaItem(s.item_id),quantity:s.quantity}));
   document.querySelectorAll('[data-person-ref]').forEach(button=>button.disabled=true);
   try{
-    lista.data=await listaRpc('claim_potluck_by_link',{raw_token:listaToken,person_ref:ref||'',person_name:ref?null:name,selections,device_key:listaDevice()});
-    listaStore.set(listaPersonKey(),{ref:ref||'',name});
+    if(listaGuest)lista.data=await listaRpc('claim_potluck_by_guest',{guest_token:listaGuestToken,selections});
+    else{
+      lista.data=await listaRpc('claim_potluck_by_link',{raw_token:listaToken,person_ref:ref||'',person_name:ref?null:name,selections,device_key:listaDevice()});
+      listaStore.set(listaPersonKey(),{ref:ref||'',name});
+      if(lista.data?.guest_token)listaStore.set(listaGuestKey(),{token:lista.data.guest_token,name:lista.data.guest_name||name});
+    }
     lista.done={name,items:chosen};lista.selected.clear();lista.step='items';
   }catch(error){
     const message=String(error.message||'');
@@ -194,13 +221,14 @@ document.addEventListener('click',async event=>{
     const item=listaItem(target.dataset.qty),step=Number(target.dataset.step);if(!item)return;
     const next=Math.min(item.remaining,Math.max(1,(lista.selected.get(item.id)||1)+step));lista.selected.set(item.id,next);return listaRender();
   }
-  if(target.matches('[data-next]')){if(lista.selected.size){lista.step='name';lista.error='';listaRender();scrollTo(0,0)}return}
+  if(target.matches('[data-next]')){if(!lista.selected.size)return;if(listaGuest)return listaSubmit('',lista.data?.guest?.name||'');lista.step='name';lista.error='';listaRender();scrollTo(0,0);return}
+  if(target.matches('[data-copy-link]')){try{await navigator.clipboard.writeText(target.dataset.copyLink);target.textContent='Link copiado ✓'}catch{prompt('Copie o link:',target.dataset.copyLink)}return}
   if(target.matches('[data-back]')){lista.step='items';lista.error='';return listaRender()}
   if(target.matches('[data-person-ref]'))return listaSubmit(target.dataset.personRef,target.dataset.personName);
   if(target.matches('[data-again]')){lista.done=null;return listaRender()}
   if(target.matches('[data-unclaim]')){
     if(!confirm('Desistir deste item? Ele volta a ficar disponível para outra pessoa.'))return;
-    try{lista.data=await listaRpc('unclaim_potluck_by_link',{raw_token:listaToken,claim_id:target.dataset.unclaim,device_key:listaDevice()});lista.error=''}
+    try{lista.data=listaGuest?await listaRpc('unclaim_potluck_by_guest',{guest_token:listaGuestToken,claim_id:target.dataset.unclaim}):await listaRpc('unclaim_potluck_by_link',{raw_token:listaToken,claim_id:target.dataset.unclaim,device_key:listaDevice()});lista.error=''}
     catch{lista.error='Não foi possível desistir agora. Tente de novo.'}
     listaRender();
   }

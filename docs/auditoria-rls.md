@@ -98,6 +98,20 @@ A migration `20261204120000_potluck_categories.sql`:
 
 O papel `anon` não executa `save_potluck_categories`.
 
+## Link pessoal e pedido para participar (2026-12-05)
+
+A migration `20261205120000_potluck_guest_links.sql` cria a tabela `event_potluck_guests`, com uma linha por nome na lista. Ela não tem acesso direto pela API e guarda só o hash do token.
+
+Funções públicas (`anon`), que só aceitam o token:
+- `get_potluck_by_guest`, `claim_potluck_by_guest` e `unclaim_potluck_by_guest`: a pessoa vê, troca e desiste apenas das escolhas com o próprio nome.
+- `claim_potluck_by_link`: devolve o link pessoal só na primeira vez que o nome aparece.
+
+Funções para usuários com login:
+- `request_potluck_join`: exige conta confirmada. Um token aceita o pedido de uma única conta.
+- `review_potluck_join` e `potluck_guest_link`: só para organizadores. A aprovação faz as mesmas checagens de `review_participant_access_link`: o cadastro não pode estar ligado a outra conta, e a conta não pode estar ligada a outro participante. Depois liga a conta e dá acesso de participante.
+
+`potluck_guest_by_token`, `potluck_guest_issue` e `potluck_public_view` não são executáveis por nenhum papel da API.
+
 ## Tabela por tabela (políticas efetivas)
 
 | Tabela | Leitura | Escrita |
