@@ -26,9 +26,22 @@ const names=()=>[...doc.querySelectorAll('[data-potluck-list] .potluck-row-name 
   assert.deepEqual(tabs(),['Todos 5','Falta alguém 4','Pratos principais 1','Acompanhamentos 2','Sobremesas 1','Salgados 1']);
   assert.deepEqual([...doc.querySelectorAll('.potluck-group-title')].map(h=>h.textContent),['Pratos principais','Acompanhamentos','Sobremesas','Salgados'],'Todos agrupado por categoria');
 
+  // Sem rolagem para o lado: só "Mostrar: Todos ▾"; as categorias aparecem ao tocar nele.
+  assert(doc.querySelector('[data-potluck-filter-menu]').hidden,'categorias recolhidas');
+  assert(!doc.querySelector('.potluck-filter-clear'),'sem filtro, sem "Ver todos"');
+  doc.querySelector('[data-potluck-filter-open]').click();
+  assert(!doc.querySelector('[data-potluck-filter-menu]').hidden);assert.equal(doc.querySelector('[data-potluck-filter-open]').getAttribute('aria-expanded'),'true');
   // Filtrar por categoria e por "Falta alguém"; a escolha fica lembrada.
   doc.querySelector('[data-potluck-tab="Sobremesas"]').click();
   assert.deepEqual(names(),['Pudim']);assert(doc.querySelector('[data-potluck-tab="Sobremesas"]').classList.contains('active'));
+  assert(doc.querySelector('[data-potluck-filter-open]').textContent.includes('Sobremesas'));assert(doc.querySelector('[data-potluck-filter-menu]').hidden,'menu fecha ao escolher');
+  doc.querySelector('.potluck-filter-clear').click();assert.equal(names().length,5,'"Ver todos" volta para a lista toda');
+  // Quem vai levar: tocar no nome mostra o que a pessoa leva.
+  const chips=()=>[...doc.querySelectorAll('.potluck-person-chip')].map(t=>t.textContent.replace(/\s+/g,' ').trim());
+  assert.deepEqual(chips(),['Tia Rosa 1','Vó Lia 1']);
+  doc.querySelector('[data-potluck-tab="person:tia rosa"]').click();
+  assert.deepEqual(names(),['Pudim']);assert(doc.querySelector('.potluck-person-summary').textContent.includes('O que Tia Rosa vai levar'));
+  assert(doc.querySelector('.potluck-person-summary').textContent.includes('Pudim · 1 unidades'));
   doc.querySelector('[data-potluck-tab="pending"]').click();
   assert.deepEqual(names(),['Arroz','Farofa','Pudim','Coxinha']);
   run('window.refresh=decoratePotluck(true)');await w.refresh;
@@ -49,6 +62,9 @@ const names=()=>[...doc.querySelectorAll('[data-potluck-list] .potluck-row-name 
   assert(doc.querySelector('.potluck-mine').open,'"Você vai levar" aberto depois de escolher');
   assert(doc.querySelector('.potluck-mine summary').textContent.includes('Você vai levar 1 item'));
   assert(!doc.querySelector('[data-potluck-item="pudim"] .potluck-quick-claim'),'item completo some do "Eu levo"');
+  doc.querySelector('[data-potluck-tab="mine"]').click();
+  assert.deepEqual(names(),['Pudim']);assert(doc.querySelector('.potluck-person-summary').textContent.includes('O que você vai levar'));
+  doc.querySelector('.potluck-filter-clear').click();
 
   // Categoria nova no formulário do organizador.
   doc.querySelector('[data-potluck-add]').click();await tick();
@@ -67,7 +83,7 @@ const names=()=>[...doc.querySelectorAll('[data-potluck-list] .potluck-row-name 
   const text=decodeURIComponent(w.opened.split('text=')[1]);
   assert(w.opened.startsWith('https://wa.me/?text='));
   assert(text.startsWith('*Natal 2026 — o que cada um leva*'),text);
-  assert(text.includes('*Acompanhamentos*\n⬜ Arroz — falta 2 travessas'));
+  assert(text.includes('*Acompanhamentos*\n🔸 Arroz — falta 2 travessas'));assert(!text.includes('⬜'),'sem símbolo que vira "?" em alguns celulares');
   assert(text.includes('✅ Peru — Vó Lia'));
   assert(text.includes('✅ Pudim — Tia Rosa, Você'));
 
