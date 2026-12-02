@@ -5,7 +5,7 @@ const html=fs.readFileSync(path.join(root,'index.html'),'utf8').replace(/<script
 const vc=new VirtualConsole();vc.on('jsdomError',e=>{if(!e.message.includes('Not implemented'))errors.push(e.message)});
 const dom=new JSDOM(html,{url:'https://junto.test/',runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:vc,beforeParse(w){w.structuredClone=structuredClone;w.matchMedia=()=>({matches:false,addEventListener(){}});w.scrollTo=()=>{};w.HTMLElement.prototype.scrollIntoView=()=>{};w.open=(url)=>{w.opened=url}}});
 const w=dom.window,doc=w.document,run=source=>{const s=doc.createElement('script');s.textContent=source;doc.body.append(s);s.remove()},tick=()=>new Promise(r=>setTimeout(r,35));
-const tabs=()=>[...doc.querySelectorAll('.potluck-tab')].map(t=>t.textContent.replace(/\s+/g,' ').trim());
+const tabs=()=>[...doc.querySelectorAll('[data-potluck-tab].potluck-tab')].map(t=>t.textContent.replace(/\s+/g,' ').trim());
 const names=()=>[...doc.querySelectorAll('[data-potluck-list] .potluck-row-name strong')].map(n=>n.textContent);
 (async()=>{try{
   await tick();
@@ -26,22 +26,27 @@ const names=()=>[...doc.querySelectorAll('[data-potluck-list] .potluck-row-name 
   assert.deepEqual(tabs(),['Todos 5','Falta alguém 4','Pratos principais 1','Acompanhamentos 2','Sobremesas 1','Salgados 1']);
   assert.deepEqual([...doc.querySelectorAll('.potluck-group-title')].map(h=>h.textContent),['Pratos principais','Acompanhamentos','Sobremesas','Salgados'],'Todos agrupado por categoria');
 
-  // Sem rolagem para o lado: só "Mostrar: Todos ▾"; as categorias aparecem ao tocar nele.
-  assert(doc.querySelector('[data-potluck-filter-menu]').hidden,'categorias recolhidas');
-  assert(!doc.querySelector('.potluck-filter-clear'),'sem filtro, sem "Ver todos"');
-  doc.querySelector('[data-potluck-filter-open]').click();
-  assert(!doc.querySelector('[data-potluck-filter-menu]').hidden);assert.equal(doc.querySelector('[data-potluck-filter-open]').getAttribute('aria-expanded'),'true');
+  // Dois filtros na mesma linha, ambos "Todos": categorias à esquerda, pessoas à direita.
+  const pick=kind=>doc.querySelector(`[data-potluck-filter-open="${kind}"]`),menu=kind=>doc.querySelector(`[data-potluck-filter-menu="${kind}"]`);
+  assert.equal(pick('cat').textContent.trim().replace(/\s+/g,' '),'Todos ▾');assert.equal(pick('who').textContent.trim().replace(/\s+/g,' '),'Todos ▾');
+  assert(!doc.querySelector('.potluck-filter-row').textContent.includes('Mostrar'));
+  assert(menu('cat').hidden&&menu('who').hidden,'menus recolhidos');assert(!doc.querySelector('.potluck-filter-clear'));
+  pick('cat').click();assert(!menu('cat').hidden&&menu('who').hidden);
   // Filtrar por categoria e por "Falta alguém"; a escolha fica lembrada.
   doc.querySelector('[data-potluck-tab="Sobremesas"]').click();
   assert.deepEqual(names(),['Pudim']);assert(doc.querySelector('[data-potluck-tab="Sobremesas"]').classList.contains('active'));
-  assert(doc.querySelector('[data-potluck-filter-open]').textContent.includes('Sobremesas'));assert(doc.querySelector('[data-potluck-filter-menu]').hidden,'menu fecha ao escolher');
-  doc.querySelector('.potluck-filter-clear').click();assert.equal(names().length,5,'"Ver todos" volta para a lista toda');
-  // Quem vai levar: tocar no nome mostra o que a pessoa leva.
-  const chips=()=>[...doc.querySelectorAll('.potluck-person-chip')].map(t=>t.textContent.replace(/\s+/g,' ').trim());
-  assert.deepEqual(chips(),['Tia Rosa 1','Vó Lia 1']);
-  doc.querySelector('[data-potluck-tab="person:tia rosa"]').click();
-  assert.deepEqual(names(),['Pudim']);assert(doc.querySelector('.potluck-person-summary').textContent.includes('O que Tia Rosa vai levar'));
+  assert(pick('cat').textContent.includes('Sobremesas'));assert(menu('cat').hidden,'menu fecha ao escolher');
+  doc.querySelector('.potluck-filter-clear').click();assert.equal(names().length,5,'✕ volta para todos');
+  // Pessoas: o menu da direita lista quem já escolheu; tocar no nome mostra o que a pessoa leva.
+  pick('who').click();assert(!menu('who').hidden&&menu('cat').hidden);
+  assert.deepEqual([...menu('who').querySelectorAll('button')].map(t=>t.textContent.replace(/\s+/g,' ').trim()),['Todos 2','Tia Rosa 1','Vó Lia 1']);
+  doc.querySelector('[data-potluck-who="person:tia rosa"]').click();
+  assert.deepEqual(names(),['Pudim']);assert(pick('who').textContent.includes('Tia Rosa'));
+  assert(doc.querySelector('.potluck-person-summary').textContent.includes('O que Tia Rosa vai levar'));
   assert(doc.querySelector('.potluck-person-summary').textContent.includes('Pudim · 1 unidades'));
+  // Os dois filtros combinam: Tia Rosa + Acompanhamentos = nada.
+  doc.querySelector('[data-potluck-tab="Acompanhamentos"]').click();assert.deepEqual(names(),[]);
+  doc.querySelector('[data-potluck-tab="all"]').click();doc.querySelector('[data-potluck-who="all"]').click();
   doc.querySelector('[data-potluck-tab="pending"]').click();
   assert.deepEqual(names(),['Arroz','Farofa','Pudim','Coxinha']);
   run('window.refresh=decoratePotluck(true)');await w.refresh;
@@ -62,9 +67,9 @@ const names=()=>[...doc.querySelectorAll('[data-potluck-list] .potluck-row-name 
   assert(doc.querySelector('.potluck-mine').open,'"Você vai levar" aberto depois de escolher');
   assert(doc.querySelector('.potluck-mine summary').textContent.includes('Você vai levar 1 item'));
   assert(!doc.querySelector('[data-potluck-item="pudim"] .potluck-quick-claim'),'item completo some do "Eu levo"');
-  doc.querySelector('[data-potluck-tab="mine"]').click();
+  doc.querySelector('[data-potluck-tab="all"]').click();doc.querySelector('[data-potluck-who="mine"]').click();
   assert.deepEqual(names(),['Pudim']);assert(doc.querySelector('.potluck-person-summary').textContent.includes('O que você vai levar'));
-  doc.querySelector('.potluck-filter-clear').click();
+  doc.querySelector('[data-potluck-who="all"]').click();
 
   // Categoria nova no formulário do organizador.
   doc.querySelector('[data-potluck-add]').click();await tick();

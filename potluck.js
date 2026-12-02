@@ -27,49 +27,46 @@ function potluckCategoryOrder(items,includeEmpty=false){
 }
 function potluckRemaining(item){return Math.max(0,Number(item.quantity)-(item.claims||[]).reduce((sum,c)=>sum+Number(c.quantity),0))}
 function potluckFilterKey(){return 'junto_potluck_tab:'+purchaseTripId()}
-// Filtro da lista: um botão "Todos ▾" abre as categorias; ao lado, quem já escolheu e "Minha seleção".
-// Valores: all | pending | mine | person:<nome em minúsculas> | <categoria>.
+// Filtros da lista, na mesma linha: categorias à esquerda e pessoas à direita, ambos começando em "Todos".
+// Categoria: all | pending | <categoria>. Pessoa: all | mine | person:<nome em minúsculas>.
 function potluckPeople(items){
   const people=new Map();
   items.forEach(i=>(i.claims||[]).forEach(c=>{const label=String(c.label||'').trim();if(!label)return;const key=label.toLowerCase(),entry=people.get(key)||{key,label,items:[]};entry.items.push({item:i,claim:c});people.set(key,entry)}));
   return [...people.values()].sort((a,b)=>a.label.localeCompare(b.label,'pt-BR'));
 }
 function potluckMine(items){return items.flatMap(i=>(i.claims||[]).filter(c=>c.own).map(c=>({item:i,claim:c})))}
+function potluckWhoKey(){return 'junto_potluck_who:'+purchaseTripId()}
 function potluckFilter(items){
   let value='all';try{value=localStorage.getItem(potluckFilterKey())||'all'}catch{}
-  if(value==='all'||value==='pending')return value;
+  return value==='all'||value==='pending'||items.some(i=>potluckCategoryOf(i)===value)?value:'all';
+}
+function potluckWho(items){
+  let value='all';try{value=localStorage.getItem(potluckWhoKey())||'all'}catch{}
   if(value==='mine')return potluckMine(items).length?value:'all';
-  if(value.startsWith('person:'))return potluckPeople(items).some(p=>'person:'+p.key===value)?value:'all';
-  return items.some(i=>potluckCategoryOf(i)===value)?value:'all';
+  return value.startsWith('person:')&&potluckPeople(items).some(p=>'person:'+p.key===value)?value:'all';
 }
-function potluckFilterLabel(value,items){
-  if(value==='all')return 'Todos';if(value==='pending')return 'Falta alguém';if(value==='mine')return 'Minha seleção';
-  if(value.startsWith('person:'))return potluckPeople(items).find(p=>'person:'+p.key===value)?.label||'Todos';
-  return value;
-}
+function potluckWhoEntries(items,who){return who==='mine'?potluckMine(items):potluckPeople(items).find(p=>'person:'+p.key===who)?.items||[]}
 function potluckTabsMarkup(items){
-  const current=potluckFilter(items),pending=items.filter(i=>potluckRemaining(i)>0).length,people=potluckPeople(items),mine=potluckMine(items);
-  const isCategory=!['all','pending','mine'].includes(current)&&!current.startsWith('person:');
-  const option=(value,label,count)=>`<button type="button" class="potluck-tab ${current===value?'active':''}" aria-pressed="${current===value}" data-potluck-tab="${esc(value)}">${esc(label)} <span class="potluck-tab-count">${count}</span></button>`;
-  const chip=(value,label,count,extra='')=>`<button type="button" class="potluck-person-chip ${extra} ${current===value?'active':''}" aria-pressed="${current===value}" data-potluck-tab="${esc(value)}">${esc(label)} <span class="potluck-tab-count">${count}</span></button>`;
-  const shown=people.length>8?people.slice(0,7):people;
+  const current=potluckFilter(items),who=potluckWho(items),pending=items.filter(i=>potluckRemaining(i)>0).length,people=potluckPeople(items),mine=potluckMine(items);
+  const option=(attr,selected,value,label,count)=>`<button type="button" class="potluck-tab ${selected===value?'active':''}" aria-pressed="${selected===value}" data-${attr}="${esc(value)}">${esc(label)} <span class="potluck-tab-count">${count}</span></button>`;
+  const catLabel=current==='all'?'Todos':current==='pending'?'Falta alguém':current;
+  const whoLabel=who==='all'?'Todos':who==='mine'?'Minha seleção':people.find(p=>'person:'+p.key===who)?.label||'Todos';
+  const button=(kind,label,active,aria)=>`<span class="potluck-filter-pick"><button type="button" class="potluck-filter-toggle ${active?'active':''}" data-potluck-filter-open="${kind}" aria-expanded="false" aria-label="${aria}: ${esc(label)}"><b>${esc(label)}</b> <span aria-hidden="true">▾</span></button>${active?`<button type="button" class="potluck-filter-clear" data-potluck-${kind==='cat'?'tab':'who'}="all" aria-label="Voltar para todos">✕</button>`:''}</span>`;
   return `<div class="potluck-tabs" data-potluck-filter>
-    <div class="potluck-filter-row"><button type="button" class="potluck-filter-toggle ${current!=='all'&&(isCategory||current==='pending')?'active':''}" data-potluck-filter-open aria-expanded="false"><span>Mostrar:</span> <b>${esc(isCategory||current==='pending'?potluckFilterLabel(current,items):'Todos')}</b> <span aria-hidden="true">▾</span></button>${current!=='all'?'<button type="button" class="potluck-filter-clear" data-potluck-tab="all">✕ Ver todos</button>':''}</div>
-    <div class="potluck-filter-menu" data-potluck-filter-menu hidden>${option('all','Todos',items.length)}${pending?option('pending','Falta alguém',pending):''}${potluckCategoryOrder(items).map(c=>option(c,c,items.filter(i=>potluckCategoryOf(i)===c).length)).join('')}</div>
-    ${people.length||mine.length?`<div class="potluck-people-row"><span class="potluck-people-label">Quem vai levar:</span>${mine.length?chip('mine','Minha seleção',mine.length,'mine'):''}${shown.map(p=>chip('person:'+p.key,p.label,p.items.length)).join('')}${people.length>shown.length?`<button type="button" class="potluck-person-chip more" data-potluck-people-more>+${people.length-shown.length} pessoas</button><span hidden data-potluck-people-rest>${people.slice(shown.length).map(p=>chip('person:'+p.key,p.label,p.items.length)).join('')}</span>`:''}</div>`:''}
+    <div class="potluck-filter-row">${button('cat',catLabel,current!=='all','Categorias')}${people.length||mine.length?button('who',whoLabel,who!=='all','Pessoas'):''}</div>
+    <div class="potluck-filter-menu" data-potluck-filter-menu="cat" hidden>${option('potluck-tab',current,'all','Todos',items.length)}${pending?option('potluck-tab',current,'pending','Falta alguém',pending):''}${potluckCategoryOrder(items).map(c=>option('potluck-tab',current,c,c,items.filter(i=>potluckCategoryOf(i)===c).length)).join('')}</div>
+    <div class="potluck-filter-menu right" data-potluck-filter-menu="who" hidden>${option('potluck-who',who,'all','Todos',people.length)}${mine.length?option('potluck-who',who,'mine','Minha seleção',mine.length):''}${people.map(p=>option('potluck-who',who,'person:'+p.key,p.label,p.items.length)).join('')}</div>
   </div>`;
 }
 function potluckListMarkup(items,data){
-  const current=potluckFilter(items);
-  if(current==='mine'||current.startsWith('person:')){
-    const entries=current==='mine'?potluckMine(items):potluckPeople(items).find(p=>'person:'+p.key===current)?.items||[];
-    const title=current==='mine'?'O que você vai levar':`O que ${potluckFilterLabel(current,items)} vai levar`;
-    return `<section class="potluck-person-summary"><h3>${esc(title)}</h3><ul>${entries.map(({item,claim})=>`<li><b>${esc(item.name)}</b> · ${Number(claim.quantity).toLocaleString('pt-BR')} ${esc(item.unit)}${claim.delivered?' · entregue':''}</li>`).join('')}</ul></section>${[...new Set(entries.map(e=>e.item))].map(i=>potluckCard(i,data)).join('')}`;
-  }
-  const visible=items.filter(i=>current==='all'||(current==='pending'?potluckRemaining(i)>0:potluckCategoryOf(i)===current));
-  if(!visible.length)return '<p class="help">Tudo combinado por aqui. ✓</p>';
-  if(current!=='all'&&current!=='pending')return visible.map(i=>potluckCard(i,data)).join('');
-  return potluckCategoryOrder(visible).map(c=>`<h3 class="potluck-group-title">${esc(c)}</h3>${visible.filter(i=>potluckCategoryOf(i)===c).map(i=>potluckCard(i,data)).join('')}`).join('');
+  const current=potluckFilter(items),who=potluckWho(items),entries=who==='all'?[]:potluckWhoEntries(items,who);
+  const owned=new Set(entries.map(e=>e.item));
+  const visible=items.filter(i=>(who==='all'||owned.has(i))&&(current==='all'||(current==='pending'?potluckRemaining(i)>0:potluckCategoryOf(i)===current)));
+  const name=who==='mine'?'':potluckPeople(items).find(p=>'person:'+p.key===who)?.label;
+  const summary=who==='all'?'':`<section class="potluck-person-summary"><h3>${who==='mine'?'O que você vai levar':`O que ${esc(name)} vai levar`}</h3><ul>${entries.map(({item,claim})=>`<li><b>${esc(item.name)}</b> · ${Number(claim.quantity).toLocaleString('pt-BR')} ${esc(item.unit)}${claim.delivered?' · entregue':''}</li>`).join('')}</ul></section>`;
+  if(!visible.length)return summary+'<p class="help">Nada por aqui com esses filtros.</p>';
+  if(current!=='all'&&current!=='pending')return summary+visible.map(i=>potluckCard(i,data)).join('');
+  return summary+potluckCategoryOrder(visible).map(c=>`<h3 class="potluck-group-title">${esc(c)}</h3>${visible.filter(i=>potluckCategoryOf(i)===c).map(i=>potluckCard(i,data)).join('')}`).join('');
 }
 function potluckCategoryField(selected){
   const known=potluckCategoryOrder(potluckState?.items||[],true);
@@ -150,22 +147,26 @@ async function potluckShareLink(renew=false){
 
 // Abas da lista, categoria nova e envio da lista.
 window.addEventListener('click',async event=>{
-  const tab=event.target.closest('[data-potluck-tab]');
+  const tab=event.target.closest('[data-potluck-tab],[data-potluck-who]');
   if(tab){
     event.preventDefault();
-    try{localStorage.setItem(potluckFilterKey(),tab.dataset.potluckTab)}catch{}
+    const isWho=tab.hasAttribute('data-potluck-who');
+    try{localStorage.setItem(isWho?potluckWhoKey():potluckFilterKey(),isWho?tab.dataset.potluckWho:tab.dataset.potluckTab)}catch{}
     const section=document.querySelector('#event-potluck'),items=potluckState?.items||[];if(!section||!potluckState)return;
     const open=new Set([...section.querySelectorAll('[data-potluck-item][open]')].map(node=>node.dataset.potluckItem));
     section.querySelector('.potluck-tabs').outerHTML=potluckTabsMarkup(items);
     section.querySelector('[data-potluck-list]').innerHTML=potluckListMarkup(items,potluckState);
     section.querySelectorAll('[data-potluck-item]').forEach(node=>node.open=open.has(node.dataset.potluckItem));
-    section.querySelector('[data-potluck-filter] .active, [data-potluck-filter-open]')?.focus();
+    section.querySelector(`[data-potluck-filter-open="${isWho?'who':'cat'}"]`)?.focus();
     return;
   }
   const toggle=event.target.closest('[data-potluck-filter-open]');
-  if(toggle){event.preventDefault();const menu=toggle.closest('[data-potluck-filter]').querySelector('[data-potluck-filter-menu]');menu.hidden=!menu.hidden;toggle.setAttribute('aria-expanded',String(!menu.hidden));if(!menu.hidden)menu.querySelector('.active,button')?.focus();return}
-  const more=event.target.closest('[data-potluck-people-more]');
-  if(more){event.preventDefault();const rest=more.parentElement.querySelector('[data-potluck-people-rest]');if(rest){more.replaceWith(...rest.children);rest.remove()}return}
+  if(toggle){
+    event.preventDefault();const root=toggle.closest('[data-potluck-filter]'),kind=toggle.dataset.potluckFilterOpen;
+    root.querySelectorAll('[data-potluck-filter-menu]').forEach(menu=>{const show=menu.dataset.potluckFilterMenu===kind&&menu.hidden;menu.hidden=!show});
+    root.querySelectorAll('[data-potluck-filter-open]').forEach(b=>b.setAttribute('aria-expanded',String(!root.querySelector(`[data-potluck-filter-menu="${b.dataset.potluckFilterOpen}"]`).hidden)));
+    root.querySelector(`[data-potluck-filter-menu="${kind}"]:not([hidden]) .active`)?.focus();
+    return}
   if(event.target.closest('[data-potluck-share]')){
     event.preventDefault();if(!potluckState)return;
     const text=potluckShareText(potluckState,potluckState.organizer?await potluckShareLink():'');

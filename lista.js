@@ -11,7 +11,7 @@ const listaStore={
   set(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch{}},
   remove(key){try{localStorage.removeItem(key)}catch{}},
 };
-const lista={data:null,selected:new Map(),step:'items',tab:'all',menu:false,morePeople:false,busy:false,error:'',done:null};
+const lista={data:null,selected:new Map(),step:'items',tab:'all',who:'all',menu:'',busy:false,error:'',done:null};
 
 function listaEsc(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function listaNumber(value){return Number(value).toLocaleString('pt-BR',{maximumFractionDigits:2})}
@@ -73,22 +73,22 @@ function listaPeopleList(items){
 function listaItemsMarkup(){
   const items=lista.data.items||[],categories=listaCategories(items),people=listaPeopleList(items);
   const mineEntries=items.flatMap(item=>item.claims.filter(c=>c.mine).map(claim=>({item,claim})));
-  const valid=lista.tab==='all'||lista.tab==='open'||(lista.tab==='mine'&&mineEntries.length)||people.some(p=>'person:'+p.key===lista.tab)||categories.includes(lista.tab);
-  if(!valid)lista.tab='all';
-  const personTab=lista.tab==='mine'||lista.tab.startsWith('person:'),person=people.find(p=>'person:'+p.key===lista.tab);
-  const entries=lista.tab==='mine'?mineEntries:person?.items||[];
-  const visible=personTab?[...new Set(entries.map(e=>e.item))]:items.filter(item=>lista.tab==='all'||(lista.tab==='open'?item.remaining>0:(item.category||'Outros')===lista.tab));
+  if(!(lista.tab==='all'||lista.tab==='open'||categories.includes(lista.tab)))lista.tab='all';
+  if(!(lista.who==='all'||(lista.who==='mine'&&mineEntries.length)||people.some(p=>'person:'+p.key===lista.who)))lista.who='all';
+  const person=people.find(p=>'person:'+p.key===lista.who),entries=lista.who==='mine'?mineEntries:person?.items||[],owned=new Set(entries.map(e=>e.item));
+  const visible=items.filter(item=>(lista.who==='all'||owned.has(item))&&(lista.tab==='all'||(lista.tab==='open'?item.remaining>0:(item.category||'Outros')===lista.tab)));
   const open=items.filter(item=>item.remaining>0).length;
-  const option=(value,label,count)=>`<button type="button" class="lista-tab ${lista.tab===value?'active':''}" aria-pressed="${lista.tab===value}" data-tab="${listaEsc(value)}">${listaEsc(label)} <span>${count}</span></button>`;
-  const chip=(value,label,count,extra='')=>`<button type="button" class="lista-chip ${extra} ${lista.tab===value?'active':''}" aria-pressed="${lista.tab===value}" data-tab="${listaEsc(value)}">${listaEsc(label)} <span>${count}</span></button>`;
-  const shown=lista.morePeople||people.length<=8?people:people.slice(0,7);
-  const menuLabel=lista.tab==='open'?'Falta alguém':categories.includes(lista.tab)?lista.tab:'Todos';
+  const option=(attr,selected,value,label,count)=>`<button type="button" class="lista-tab ${selected===value?'active':''}" aria-pressed="${selected===value}" data-${attr}="${listaEsc(value)}">${listaEsc(label)} <span>${count}</span></button>`;
+  const catLabel=lista.tab==='all'?'Todos':lista.tab==='open'?'Falta alguém':lista.tab;
+  const whoLabel=lista.who==='all'?'Todos':lista.who==='mine'?'Minha seleção':person.label;
+  const pick=(kind,label,active,aria,attr)=>`<span class="lista-filter-pick"><button type="button" class="lista-filter-toggle ${active?'active':''}" data-menu="${kind}" aria-expanded="${lista.menu===kind}" aria-label="${aria}: ${listaEsc(label)}"><b>${listaEsc(label)}</b> <span aria-hidden="true">▾</span></button>${active?`<button type="button" class="lista-filter-clear" data-${attr}="all" aria-label="Voltar para todos">✕</button>`:''}</span>`;
   const filter=`<div class="lista-filter">
-    <div class="lista-filter-row"><button type="button" class="lista-filter-toggle ${menuLabel!=='Todos'?'active':''}" data-menu aria-expanded="${lista.menu}"><span>Mostrar:</span> <b>${listaEsc(menuLabel)}</b> <span aria-hidden="true">▾</span></button>${lista.tab!=='all'?'<button type="button" class="lista-filter-clear" data-tab="all">✕ Ver todos</button>':''}</div>
-    ${lista.menu?`<div class="lista-menu">${option('all','Todos',items.length)}${open&&open<items.length?option('open','Falta alguém',open):''}${categories.map(c=>option(c,c,items.filter(item=>(item.category||'Outros')===c).length)).join('')}</div>`:''}
-    ${people.length?`<div class="lista-people-row"><span class="lista-people-label">Quem vai levar:</span>${mineEntries.length?chip('mine','Minha seleção',mineEntries.length,'mine'):''}${shown.map(p=>chip('person:'+p.key,p.label,p.items.length)).join('')}${shown.length<people.length?`<button type="button" class="lista-chip more" data-more-people>+${people.length-shown.length} pessoas</button>`:''}</div>`:''}
+    <div class="lista-filter-row">${pick('cat',catLabel,lista.tab!=='all','Categorias','tab')}${people.length?pick('who',whoLabel,lista.who!=='all','Pessoas','who'):''}</div>
+    ${lista.menu==='cat'?`<div class="lista-menu">${option('tab',lista.tab,'all','Todos',items.length)}${open&&open<items.length?option('tab',lista.tab,'open','Falta alguém',open):''}${categories.map(c=>option('tab',lista.tab,c,c,items.filter(item=>(item.category||'Outros')===c).length)).join('')}</div>`:''}
+    ${lista.menu==='who'?`<div class="lista-menu right">${option('who',lista.who,'all','Todos',people.length)}${mineEntries.length?option('who',lista.who,'mine','Minha seleção',mineEntries.length):''}${people.map(p=>option('who',lista.who,'person:'+p.key,p.label,p.items.length)).join('')}</div>`:''}
   </div>`;
-  const summary=personTab?`<section class="lista-person-summary"><h2>${lista.tab==='mine'?'O que você vai levar':`O que ${listaEsc(person.label)} vai levar`}</h2><ul>${entries.map(({item,claim})=>`<li><b>${listaEsc(item.name)}</b> · ${listaNumber(claim.quantity)} ${listaEsc(item.unit)}</li>`).join('')}</ul></section>`:'';
+  const personTab=lista.who!=='all';
+  const summary=personTab?`<section class="lista-person-summary"><h2>${lista.who==='mine'?'O que você vai levar':`O que ${listaEsc(person.label)} vai levar`}</h2><ul>${entries.map(({item,claim})=>`<li><b>${listaEsc(item.name)}</b> · ${listaNumber(claim.quantity)} ${listaEsc(item.unit)}</li>`).join('')}</ul></section>`:'';
   const card=item=>{
     const chosen=lista.selected.has(item.id),qty=lista.selected.get(item.id)||0,full=item.remaining<=0,canChoose=item.can_choose&&!full;
     const who=item.claims.map(c=>c.label).filter(Boolean);
@@ -182,9 +182,9 @@ async function listaSubmit(ref,name){
 document.addEventListener('click',async event=>{
   const target=event.target.closest('button');if(!target)return;
   if(target.matches('[data-reload]'))return listaLoad();
-  if(target.matches('[data-tab]')){lista.tab=target.dataset.tab;lista.menu=false;listaRender();return document.querySelector('[data-menu]')?.focus()}
-  if(target.matches('[data-menu]')){lista.menu=!lista.menu;listaRender();return document.querySelector(lista.menu?'.lista-menu button':'[data-menu]')?.focus()}
-  if(target.matches('[data-more-people]')){lista.morePeople=true;return listaRender()}
+  if(target.matches('[data-tab]')){lista.tab=target.dataset.tab;lista.menu='';listaRender();return document.querySelector('[data-menu="cat"]')?.focus()}
+  if(target.matches('[data-who]')){lista.who=target.dataset.who;lista.menu='';listaRender();return document.querySelector('[data-menu="who"]')?.focus()}
+  if(target.matches('[data-menu]')){lista.menu=lista.menu===target.dataset.menu?'':target.dataset.menu;listaRender();return document.querySelector(lista.menu?'.lista-menu .active':`[data-menu="${target.dataset.menu}"]`)?.focus()}
   if(target.matches('[data-toggle]')){
     const item=listaItem(target.dataset.toggle);if(!item)return;
     lista.selected.has(item.id)?lista.selected.delete(item.id):lista.selected.set(item.id,item.remaining);lista.error='';

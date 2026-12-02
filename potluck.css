@@ -25,19 +25,15 @@
 
 /* Abas por categoria, grupos e leitura mais fácil (2026-12). */
 .potluck-tabs{display:grid;gap:10px;margin:14px 0 8px}
-.potluck-filter-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.potluck-filter-toggle{display:inline-flex;align-items:center;gap:6px;min-height:48px;padding:8px 18px;border:2px solid #222c4c;border-radius:999px;background:#fff;color:#222c4c;font:inherit;font-size:16px;cursor:pointer}
-.potluck-filter-toggle>span:first-child{color:#5b6478;font-weight:500}
-.potluck-filter-toggle.active{background:#222c4c;color:#fff}.potluck-filter-toggle.active>span:first-child{color:#dfe5f5}
-.potluck-filter-clear{min-height:48px;padding:8px 16px;border:0;border-radius:999px;background:#fdecef;color:#a33544;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+.potluck-filter-row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.potluck-filter-pick{display:inline-flex;align-items:center;gap:6px;min-width:0}
+.potluck-filter-toggle{display:inline-flex;align-items:center;gap:6px;min-height:48px;max-width:100%;padding:8px 18px;border:2px solid #222c4c;border-radius:999px;background:#fff;color:#222c4c;font:inherit;font-size:16px;cursor:pointer}
+.potluck-filter-toggle b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.potluck-filter-toggle.active{background:#222c4c;color:#fff}
+.potluck-filter-clear{flex:0 0 auto;width:44px;height:44px;border:0;border-radius:50%;background:#fdecef;color:#a33544;font:inherit;font-size:17px;font-weight:800;cursor:pointer}
 .potluck-filter-menu{display:flex;flex-wrap:wrap;gap:8px;padding:12px;border:1px solid #d8deea;border-radius:16px;background:#f7f9fd}
+.potluck-filter-menu.right{justify-content:flex-end}
 .potluck-filter-menu[hidden]{display:none}
-.potluck-people-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.potluck-people-label{width:100%;font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#5b6478}
-.potluck-person-chip{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:6px 14px;border:1px solid #d8deea;border-radius:999px;background:#fff;color:#222c4c;font:inherit;font-size:15px;font-weight:600;cursor:pointer}
-.potluck-person-chip.mine{border-color:#2f55d4;color:#2f55d4}
-.potluck-person-chip.active{background:#2f55d4;border-color:#2f55d4;color:#fff}.potluck-person-chip.active .potluck-tab-count{background:#ffffff2e;color:#fff}
-.potluck-person-chip.more{border-style:dashed}
 .potluck-person-summary{margin:4px 0 10px;padding:14px 18px;border-radius:16px;background:#ecf6f0;border:1px solid #bfe3cf}
 .potluck-person-summary h3{margin:0 0 6px;font-size:17px;color:#1d7a4d}.potluck-person-summary ul{margin:0;padding-left:20px}.potluck-person-summary li{margin:3px 0}
 .potluck-tab{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 16px;border:1px solid #d8deea;border-radius:999px;background:#fff;color:#222c4c;font:inherit;font-size:15px;font-weight:600;cursor:pointer;white-space:nowrap}

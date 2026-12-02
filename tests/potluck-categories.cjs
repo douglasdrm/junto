@@ -6,7 +6,7 @@ const vc=new VirtualConsole();vc.on('jsdomError',e=>{if(!e.message.includes('Not
 const dom=new JSDOM(html,{url:'https://junto.test/',runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:vc,beforeParse(w){w.structuredClone=structuredClone;w.matchMedia=()=>({matches:false,addEventListener(){}});w.scrollTo=()=>{};w.HTMLElement.prototype.scrollIntoView=()=>{}}});
 const w=dom.window,doc=w.document,run=source=>{const s=doc.createElement('script');s.textContent=source;doc.body.append(s);s.remove()},tick=()=>new Promise(r=>setTimeout(r,35));
 const reopen=async()=>{run(`document.querySelector('#app').innerHTML='<header class="page-head"><h1>Natal</h1></header>';window.refresh=decoratePotluck(true);`);await w.refresh;await tick()};
-const tabs=()=>[...doc.querySelectorAll('.potluck-tab')].map(t=>t.dataset.potluckTab).filter(t=>!['all','pending'].includes(t));
+const tabs=()=>[...doc.querySelectorAll('[data-potluck-tab].potluck-tab')].map(t=>t.dataset.potluckTab).filter(t=>!['all','pending'].includes(t));
 const rows=()=>[...doc.querySelectorAll('#potluck-categories-form .potluck-category-row:not([hidden]) input')].map(i=>i.value);
 (async()=>{try{
   await tick();
