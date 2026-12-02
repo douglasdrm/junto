@@ -27,7 +27,6 @@
 .potluck-tabs{display:grid;gap:10px;margin:14px 0 8px}
 .potluck-filter-row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}
 .potluck-filter-pick{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%}
-.potluck-filter-pick:last-child{margin-left:auto}
 .potluck-filter-toggle{display:inline-flex;align-items:center;gap:6px;min-height:48px;max-width:100%;padding:8px 18px;border:2px solid #222c4c;border-radius:999px;background:#fff;color:#222c4c;font:inherit;font-size:16px;cursor:pointer}
 .potluck-filter-toggle{min-width:0}.potluck-filter-toggle b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .potluck-filter-toggle.who{border-color:#1d7a4d;color:#1d7a4d}.potluck-filter-toggle.who.active{background:#1d7a4d;color:#fff}

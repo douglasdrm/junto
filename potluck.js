@@ -36,12 +36,14 @@ function potluckPeople(items){
 }
 function potluckMine(items){return items.flatMap(i=>(i.claims||[]).filter(c=>c.own).map(c=>({item:i,claim:c})))}
 function potluckWhoKey(){return 'junto_potluck_who:'+purchaseTripId()}
+// Filtros valem enquanto a página está aberta; ao abrir de novo, voltam para "Categorias" e "Pessoas".
+const potluckFilters=new Map();
 function potluckFilter(items){
-  let value='all';try{value=localStorage.getItem(potluckFilterKey())||'all'}catch{}
+  const value=potluckFilters.get(potluckFilterKey())||'all';
   return value==='all'||value==='pending'||items.some(i=>potluckCategoryOf(i)===value)?value:'all';
 }
 function potluckWho(items){
-  let value='all';try{value=localStorage.getItem(potluckWhoKey())||'all'}catch{}
+  const value=potluckFilters.get(potluckWhoKey())||'all';
   if(value==='mine')return potluckMine(items).length?value:'all';
   return value.startsWith('person:')&&potluckPeople(items).some(p=>'person:'+p.key===value)?value:'all';
 }
@@ -151,7 +153,7 @@ window.addEventListener('click',async event=>{
   if(tab){
     event.preventDefault();
     const isWho=tab.hasAttribute('data-potluck-who');
-    try{localStorage.setItem(isWho?potluckWhoKey():potluckFilterKey(),isWho?tab.dataset.potluckWho:tab.dataset.potluckTab)}catch{}
+    potluckFilters.set(isWho?potluckWhoKey():potluckFilterKey(),isWho?tab.dataset.potluckWho:tab.dataset.potluckTab);
     const section=document.querySelector('#event-potluck'),items=potluckState?.items||[];if(!section||!potluckState)return;
     const open=new Set([...section.querySelectorAll('[data-potluck-item][open]')].map(node=>node.dataset.potluckItem));
     section.querySelector('.potluck-tabs').outerHTML=potluckTabsMarkup(items);
