@@ -81,7 +81,7 @@ const confirmDialog=async()=>{await tick();doc.querySelector('.confirm-bg [data-
   assert(!texts().some(text=>text.includes('Caio')));
 
   // Salvar a pessoa não recria nada no modelo antigo.
-  doc.querySelector('#member-v5 button.primary').click();await tick();
+  doc.querySelector('#person-form > .actions button.primary').click();await tick();
   assert.deepEqual(JSON.parse(run('JSON.stringify(db.members.find(m=>m.id==="bia").relationships||[])')),[]);
 
   // Formulário em frase usado pela árvore: "Ana é mãe/pai de ..." com prévia.

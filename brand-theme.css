@@ -375,3 +375,34 @@ button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,s
 .person-sync-trips{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
 .person-sync-trips li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 .person-sync-trips small{color:#5b6478}
+/* Cadastro único de pessoa (evento e grupo) */
+.person-form{display:grid;gap:12px}
+.person-form .field{margin:0}
+.person-form-main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
+.person-form-main>.field:first-child{grid-column:1/-1}
+.person-form label small,.person-form legend small{font-weight:500;color:#5b6478}
+.person-age{margin:5px 0 0;font-weight:650;color:#2f5d50}
+.person-kind[hidden]{display:none}
+.person-kind .simple-label,.person-form-event .simple-label{display:block;margin-bottom:6px;font-size:12px;font-weight:700}
+.person-form-event{display:grid;gap:10px;margin:0;padding:12px 14px;border:1px solid #d8deea;border-radius:14px;background:#fafbfe;min-width:0}
+.person-form-event legend{padding:0 6px;font-weight:800;font-size:13px}
+.person-form-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
+.person-form-pair .field-inline-action{display:flex;gap:6px}
+.person-form-pair .field-inline-action select{flex:1 1 auto;width:auto;min-width:0}
+.person-form-pair .field-inline-action .button{flex:0 0 auto;width:auto;white-space:nowrap}
+.person-form-more{border:1px solid #e1e5ee;border-radius:12px;background:#fff}
+.person-form-more>summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:11px 14px;cursor:pointer;list-style:none}
+.person-form-more>summary::-webkit-details-marker{display:none}
+.person-form-more>summary::before{content:'▸';color:#5b6478;transition:transform .15s}
+.person-form-more[open]>summary::before{transform:rotate(90deg)}
+.person-form-more>summary b{font-size:13px}
+.person-form-more>summary small{color:#5b6478;font-size:12px;overflow-wrap:anywhere;min-width:0}
+.person-form-more-body{display:grid;gap:10px;padding:0 14px 14px}
+.person-form-more-body .form-grid{gap:10px 14px}
+.person-form-more .family-links-section{margin:0;padding:0;border:0}
+.person-form-more .family-links-section>legend{display:none}
+.person-form-event .person-form-more{background:#fff}
+.person-room-with{display:flex;flex-wrap:wrap;gap:6px 14px}
+.person-form .person-sync-card{margin:0}
+.person-form>.actions{margin-top:2px}
+@media(max-width:560px){.person-form-main,.person-form-pair{grid-template-columns:1fr}.person-form-event{padding:10px}}
