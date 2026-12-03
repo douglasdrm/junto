@@ -4,7 +4,7 @@ const juntoIconPaths={menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',close:'<path d=
 function juntoIcon(name){const paths=juntoIconPaths[name];return paths?`<svg class="ds-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${paths}</svg>`:''}
 function decorateJuntoComponents(root=document){
   if(!root.querySelectorAll)return;
-  const navNames={inicio:'home',viagens:'calendar',grupos:'users',contribuicoes:'wallet',financeiro:'receipt',pessoas:'person',mais:'more',app:'home','guest-event-info':'pin','guest-finance-summary':'wallet','guest-participants':'users','guest-shopping':'bag'};
+  const navNames={inicio:'home',painel:'home',viagens:'calendar',grupos:'users',contribuicoes:'wallet',financeiro:'receipt',pessoas:'person',mais:'more',app:'home','guest-event-info':'pin','guest-finance-summary':'wallet','guest-participants':'users','guest-shopping':'bag'};
   const navs=[...(root.matches?.('.nav')?[root]:[]),...root.querySelectorAll('.nav')];
   navs.forEach(button=>{const name=navNames[button.dataset.simplePage||button.dataset.guestSection]||(button.hasAttribute('data-leave-participant-view')?'calendar':null),span=button.querySelector('span');if(name&&span&&!span.querySelector('.ds-icon')){span.classList.add('ds-nav-icon');span.innerHTML=juntoIcon(name)}});
   const buttons=[...(root.matches?.('button.button,a.button')?[root]:[]),...root.querySelectorAll('button.button,a.button')];
