@@ -12,6 +12,8 @@ function currentPlanningName(){
  if(!juntoOnline.user)return '';
  if(juntoOnline.participantTripId)return document.querySelector('.participant-portal-head h1')?.textContent?.trim()||planningDirectory.items?.find(item=>item.trip_id===juntoOnline.participantTripId)?.name||'';
  if(db.simplePage==='viagens'||db.legacyPage==='viagem')return '';
+ // Páginas da conta (Início, Pessoas e grupos) não ficam "dentro" do planejamento aberto.
+ if(typeof insideEventPage==='function'&&!insideEventPage())return '';
  return trip()?.name||'';
 }
 function updatePlanningHeader(header){

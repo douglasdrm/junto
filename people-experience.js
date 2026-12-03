@@ -12,9 +12,9 @@ function accountPlanningOverview(){
 const homeBeforeAccountOverview=simpleHome;
 simpleHome=function(...args){return juntoOnline.user&&!juntoOnline.user.is_anonymous&&!trip()?accountPlanningOverview():homeBeforeAccountOverview(...args)};
 const directoryRefreshBeforeOverview=refreshPlanningDirectory;
-refreshPlanningDirectory=async function(...args){await directoryRefreshBeforeOverview(...args);if(db.simplePage==='inicio'&&!trip()&&!juntoOnline.participantTripId)render()};
+refreshPlanningDirectory=async function(...args){await directoryRefreshBeforeOverview(...args);if((db.simplePage==='painel'||db.simplePage==='inicio'&&!trip())&&!juntoOnline.participantTripId)render()};
 const savedInvitesRefreshBeforeOverview=refreshSavedEventInvitations;
-refreshSavedEventInvitations=async function(...args){await savedInvitesRefreshBeforeOverview(...args);if(db.simplePage==='inicio'&&!trip()&&!juntoOnline.participantTripId)render()};
+refreshSavedEventInvitations=async function(...args){await savedInvitesRefreshBeforeOverview(...args);if((db.simplePage==='painel'||db.simplePage==='inicio'&&!trip())&&!juntoOnline.participantTripId)render()};
 const peopleBeforeCompactActions=simplePeople;
 simplePeople=function(...args){
  const html=peopleBeforeCompactActions(...args);if(!trip())return groupsPage();
@@ -41,7 +41,7 @@ function decorateSectionHeading(){
  const header=document.querySelector('#app > .page-head');if(!header)return;
  header.classList.add('section-page-header');
  const slogan=header.querySelector('.eyebrow');if(slogan&&slogan.textContent.trim().toUpperCase()==='PLANEJE MELHOR. VIVA JUNTO.')slogan.remove();
- const title=header.querySelector('h1');if(title&&!title.querySelector('.section-title-icon')){const icons={inicio:'home',viagens:'calendar',grupos:'users',contribuicoes:'wallet',financeiro:'receipt',pessoas:'users',mais:'more'};const icon=document.createElement('span');icon.className='section-title-icon';icon.setAttribute('aria-hidden','true');icon.innerHTML=juntoIcon(icons[db.simplePage]||'calendar');title.prepend(icon)}
+ const title=header.querySelector('h1');if(title&&!title.querySelector('.section-title-icon')){const icons={inicio:'home',painel:'home',viagens:'calendar',grupos:'users',contribuicoes:'wallet',financeiro:'receipt',pessoas:'users',mais:'more'};const icon=document.createElement('span');icon.className='section-title-icon';icon.setAttribute('aria-hidden','true');icon.innerHTML=juntoIcon(icons[db.simplePage]||'calendar');title.prepend(icon)}
  const settings=header.querySelector('[data-trip-settings]');if(settings){const label=settings.getAttribute('aria-label')||settings.textContent.trim();settings.classList.add('section-settings-action');settings.title=label;settings.setAttribute('aria-label',label);settings.innerHTML='<svg class="ds-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 3-.6 2.2-2 .9-2.1-.6-2 3.5 1.5 1.6v2.3L2.3 14.5l2 3.5 2.1-.6 2 .9L9 21h4l.6-2.7 2-.9 2.1.6 2-3.5-1.5-1.6v-2.3l1.5-1.6-2-3.5-2.1.6-2-.9L13 3Z"/><circle cx="11" cy="12" r="3"/></svg>';header.append(settings)}
 }
 const renderBeforePeopleExperience=render;

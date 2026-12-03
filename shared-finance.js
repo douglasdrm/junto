@@ -17,7 +17,7 @@ renderGuestSharedSections=function(data){
  sharedSectionsBeforePersonalReport(data);const portal=document.querySelector('.participant-portal');if(!portal)return;
  portal.querySelector('#guest-personal-finance')?.remove();const summary=portal.querySelector('#guest-finance-summary');if(summary)summary.insertAdjacentHTML('afterend',ownFinancialReportMarkup(data.personal_report));else portal.insertAdjacentHTML('beforeend',ownFinancialReportMarkup(data.personal_report));
  const privacy=portal.querySelector(':scope > .notice.info');if(privacy)privacy.textContent='Você pode consultar o seu próprio extrato. Os pagamentos individuais dos demais participantes não aparecem nesta área.';
- if(!document.querySelector('[data-guest-section="guest-personal-finance"]'))document.querySelector('#nav [data-guest-section="app"]')?.insertAdjacentHTML('afterend','<button type="button" class="nav" data-guest-section="guest-personal-finance"><span>$</span>Meu financeiro</button>');
+ if(!document.querySelector('[data-guest-section="guest-personal-finance"]'))eventTabsBar()?.querySelector('[data-guest-section="app"]')?.insertAdjacentHTML('afterend','<button type="button" class="event-tab" data-guest-section="guest-personal-finance">Meu financeiro</button>');
 };
 
 const adminFinancialCache=new Map();let adminFinancialSequence=0;

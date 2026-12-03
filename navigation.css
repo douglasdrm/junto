@@ -1,0 +1,24 @@
+/* Menu lateral fixo (seções da conta) + barra de seções do planejamento aberto. */
+
+/* Menu lateral: itens da conta primeiro; itens sobre o Juntô depois do rótulo "Juntô".
+   Alguns itens são acrescentados depois por outros módulos, então a ordem fica no CSS. */
+#nav [data-admin-notifications]{order:1}
+#nav .nav-group-label{order:5}
+#nav [data-junto-plans]{order:6}
+#nav [data-public-landing]{order:7}
+.nav-group-label{margin:14px 0 4px;padding:14px 14px 0;border-top:1px solid var(--ds-line,#e3e7f0);color:var(--ds-muted,#647087);font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+
+/* Barra de seções do planejamento: mesmo lugar em todas as páginas dele. */
+.event-tabs{display:flex;align-items:center;gap:4px;margin:0 0 20px;padding:4px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;border:1px solid var(--ds-line,#e3e7f0);border-radius:14px;background:var(--color-surface,#fff)}
+.event-tab{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:8px 14px;border:0;border-radius:10px;background:transparent;color:var(--ds-muted,#647087);font:inherit;font-size:13px;font-weight:700;white-space:nowrap;cursor:pointer}
+.event-tab:hover{background:var(--brand-soft,#eef2ff);color:var(--color-primary,#315de7)}
+.event-tab.active{background:var(--color-primary,#315de7);color:#fff}
+.event-tab:focus-visible{outline:2px solid var(--color-primary,#315de7);outline-offset:2px}
+/* Configurações e tour ficam à direita, depois de um espaçador; as seções, à esquerda. */
+.event-tabs::after{content:"";order:1;flex:1 1 0}
+.event-tab-tool{order:2;font-weight:650}
+@media(max-width:760px){
+ .event-tabs{margin:0 0 16px;border-radius:12px}
+ .event-tab{min-height:40px;padding:8px 12px}
+}
+@media(forced-colors:active){.event-tab.active{border:2px solid Highlight}}
