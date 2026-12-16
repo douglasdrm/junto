@@ -12,7 +12,7 @@
    - Se as funções ainda não existirem no banco, nada muda: o app continua como antes. */
 
 const ACCOUNT_PEOPLE_KEYS=['members','groupFamilies','relationships','peopleMapLayouts','roomPreferences'];
-const accountPeople={userId:null,loaded:false,loading:null,revision:0,mine:new Set(),lastSent:'',timer:null,saving:false,again:false};
+const accountPeople={userId:null,loaded:false,loading:null,revision:0,mine:new Set(),lastSent:'',timer:null,saving:false,again:false,conflicts:0,blockedUntil:0};
 
 function accountPeopleEligible(){
   return Boolean(juntoOnline.client&&juntoOnline.user&&!juntoOnline.user.is_anonymous&&!juntoOnline.participantTripId);
@@ -20,7 +20,7 @@ function accountPeopleEligible(){
 
 function resetAccountPeople(){
   clearTimeout(accountPeople.timer);
-  Object.assign(accountPeople,{userId:null,loaded:false,loading:null,revision:0,mine:new Set(),lastSent:'',timer:null,saving:false,again:false});
+  Object.assign(accountPeople,{userId:null,loaded:false,loading:null,revision:0,mine:new Set(),lastSent:'',timer:null,saving:false,again:false,conflicts:0,blockedUntil:0});
 }
 
 function accountPeopleClone(value){return value==null?value:JSON.parse(JSON.stringify(value))}
@@ -39,6 +39,13 @@ function accountPeoplePayload(){
   const payload={schemaVersion:1,groups:accountPeopleClone(groups)};
   ACCOUNT_PEOPLE_KEYS.forEach(key=>{payload[key]=accountPeopleClone((db[key]||[]).filter(item=>item&&ids.has(item.groupId)))});
   return payload;
+}
+
+// Comparação estável (ordem de chaves do jsonb não é a do objeto local).
+function accountPeopleStableText(value){
+  if(Array.isArray(value))return '['+value.map(accountPeopleStableText).join(',')+']';
+  if(value&&typeof value==='object')return '{'+Object.keys(value).sort().map(key=>JSON.stringify(key)+':'+accountPeopleStableText(value[key])).join(',')+'}';
+  return JSON.stringify(value)??'null';
 }
 
 function applyAccountPeople(result){
@@ -65,6 +72,7 @@ function applyAccountPeople(result){
   }
   if(!db.activeGroupId||!(db.groups||[]).some(group=>group.id===db.activeGroupId))db.activeGroupId=(db.groups||[]).find(group=>accountPeople.mine.has(group.id))?.id||db.groups?.[0]?.id||'';
   if(typeof normalizeFamilyLinks==='function')normalizeFamilyLinks(db);
+  return stored;
 }
 
 async function loadAccountPeople(force=false){
@@ -78,10 +86,19 @@ async function loadAccountPeople(force=false){
     if(juntoOnline.user?.id!==userId)return false;
     if(error){console.warn('Grupos da conta indisponíveis:',error.message||error);return false}
     accountPeople.revision=Number(data?.revision)||0;
-    applyAccountPeople(data);
+    const stored=applyAccountPeople(data);
     accountPeople.loaded=true;
     saveLocal();render();
-    queueAccountPeopleSave(0);
+    // Só salva depois de carregar se o resultado local difere do que já está na conta
+    // (primeira inicialização ou grupo criado neste aparelho). Recarregar após conflito
+    // NÃO agenda salvamento automático: era isso que fazia duas abas brigarem pela revisão
+    // em loop e derrubarem a CPU do banco (16/12/2026).
+    const payload=accountPeoplePayload();
+    if(stored&&accountPeopleStableText(payload)===accountPeopleStableText(stored)){
+      accountPeople.lastSent=JSON.stringify(payload);
+    }else{
+      queueAccountPeopleSave(0);
+    }
     return true;
   })();
   try{return await accountPeople.loading}finally{accountPeople.loading=null}
@@ -90,7 +107,24 @@ async function loadAccountPeople(force=false){
 function queueAccountPeopleSave(delay=1200){
   if(!accountPeople.loaded||!accountPeopleEligible()||accountPeople.userId!==juntoOnline.user.id)return;
   clearTimeout(accountPeople.timer);
-  accountPeople.timer=setTimeout(()=>{void flushAccountPeople()},delay);
+  const wait=Math.max(delay,accountPeople.blockedUntil-Date.now());
+  accountPeople.timer=setTimeout(()=>{void flushAccountPeople()},wait);
+}
+
+// Conflito de revisão: recarrega a versão da conta uma vez, com backoff e limite.
+// Nunca tenta salvar de novo em seguida por conta própria; a próxima alteração
+// local (save) é que agenda um novo envio, já com a revisão atual.
+async function handleAccountPeopleConflict(){
+  accountPeople.conflicts++;
+  if(accountPeople.conflicts>3){
+    accountPeople.blockedUntil=Date.now()+5*60*1000;
+    toast('Seus grupos estão sendo alterados em outro aparelho. Pausamos a sincronização automática por alguns minutos.','error');
+    return;
+  }
+  accountPeople.blockedUntil=Date.now()+Math.min(30000,1000*2**accountPeople.conflicts);
+  accountPeople.loaded=false;accountPeople.mine.clear();
+  await loadAccountPeople(true);
+  toast('Seus grupos foram alterados em outro aparelho. Carregamos a versão mais recente.','error');
 }
 
 async function flushAccountPeople(){
@@ -104,12 +138,16 @@ async function flushAccountPeople(){
     if(juntoOnline.user?.id!==userId)return false;
     if(error){
       if(error.code==='40001'||/revision conflict/i.test(error.message||'')){
-        accountPeople.loaded=false;accountPeople.mine.clear();
-        await loadAccountPeople(true);
-        toast('Seus grupos foram alterados em outro aparelho. Carregamos a versão mais recente.','error');
+        await handleAccountPeopleConflict();
       }else{console.warn('Não foi possível salvar os grupos da conta:',error.message||error)}
       return false;
     }
+    if(data?.conflict){
+      // Servidor recusou sem erro e devolveu a versão atual: recarrega uma vez, sem loop.
+      await handleAccountPeopleConflict();
+      return false;
+    }
+    accountPeople.conflicts=0;accountPeople.blockedUntil=0;
     accountPeople.revision=Number(data?.revision)||accountPeople.revision+1;
     accountPeople.lastSent=text;
     (data?.payload?.groups||[]).forEach(group=>group?.id&&accountPeople.mine.add(group.id));
