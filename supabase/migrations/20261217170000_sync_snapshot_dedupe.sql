@@ -28,6 +28,13 @@ begin
   from public.trip_snapshots where trip_id=target_trip for update;
   if current_revision is not null
      and (current_payload - 'exportedAt') = (new_payload - 'exportedAt') then
+    -- A linha de diretório (nome/datas em trips) pode estar atrás do snapshot
+    -- (ex.: snapshot gravado por outro caminho); reconcilia só ela, que é
+    -- barata, e pula a gravação do snapshot e os loops.
+    update public.trips set name=coalesce(nullif(btrim(new_payload->'trip'->>'name'),''),name),
+      starts_on=case when new_payload->'trip' ? 'start' then nullif(new_payload->'trip'->>'start','')::date else starts_on end,
+      ends_on=case when new_payload->'trip' ? 'end' then nullif(new_payload->'trip'->>'end','')::date else ends_on end,
+      updated_at=now() where id=target_trip;
     return current_revision;
   end if;
   update public.trip_snapshots set payload=new_payload,revision=revision+1,updated_by=auth.uid(),updated_at=now()
