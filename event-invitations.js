@@ -70,11 +70,12 @@ acceptPendingJoin=async function(name,phone){
  const account=juntoOnline.user.id,context=generalInvitation,button=document.querySelector('#join-trip button[type="submit"]');if(button){button.disabled=true;button.textContent='Confirmando…'}
  try{const {data,error}=await juntoOnline.client.rpc('respond_event_invitation',{...invitationArgs(context),answer:'accepted',display_name:name,phone:phone||null});if(juntoOnline.user?.id!==account)return false;if(error)throw error;clearGeneralInvite();savedEventInvitations.userId=null;await loadOnlineProfile();if(juntoOnline.user?.id!==account)return false;closeModal();await showParticipantTrip(data.trip_id);toast('Participação confirmada. O evento está salvo na sua conta.');return true}catch(error){invitationFailure(error);return false}finally{if(button?.isConnected){button.disabled=false;button.textContent='Confirmar participação'}}
 };
-async function refreshSavedEventInvitations(){
+async function refreshSavedEventInvitations(force=false){
  const account=juntoOnline.user?.id;if(!registeredInvitationAccount())return;
  if(savedEventInvitations.loading&&savedEventInvitations.userId===account)return;
+ if(!force&&savedEventInvitations.userId===account&&savedEventInvitations.loadedAt&&Date.now()-savedEventInvitations.loadedAt<30000)return;
  Object.assign(savedEventInvitations,{userId:account,loading:true,error:'',items:[]});
- try{const {data,error}=await juntoOnline.client.rpc('list_my_event_invitations');if(juntoOnline.user?.id!==account||savedEventInvitations.userId!==account)return;if(error)throw error;savedEventInvitations.items=Array.isArray(data)?data:[]}catch(error){if(juntoOnline.user?.id===account)savedEventInvitations.error='Não foi possível consultar seus convites. Atualize a lista para tentar novamente.'}finally{if(juntoOnline.user?.id===account&&savedEventInvitations.userId===account){savedEventInvitations.loading=false;if(db.simplePage==='viagens'&&!juntoOnline.participantTripId)render()}}
+ try{const {data,error}=await juntoOnline.client.rpc('list_my_event_invitations');if(juntoOnline.user?.id!==account||savedEventInvitations.userId!==account)return;if(error)throw error;savedEventInvitations.items=Array.isArray(data)?data:[];savedEventInvitations.loadedAt=Date.now()}catch(error){if(juntoOnline.user?.id===account)savedEventInvitations.error='Não foi possível consultar seus convites. Atualize a lista para tentar novamente.'}finally{if(juntoOnline.user?.id===account&&savedEventInvitations.userId===account){savedEventInvitations.loading=false;if(db.simplePage==='viagens'&&!juntoOnline.participantTripId)render()}}
 }
 const planningPageBeforeInvitations=onlinePlanningPage;
 onlinePlanningPage=function(){
@@ -85,7 +86,7 @@ onlinePlanningPage=function(){
  return page+`<section class="card"><h2>Convites recebidos</h2>${content}</section>`;
 };
 const directoryRefreshBeforeInvitations=refreshPlanningDirectory;
-refreshPlanningDirectory=async function(){await Promise.all([directoryRefreshBeforeInvitations(),refreshSavedEventInvitations()])};
+refreshPlanningDirectory=async function(force=false){await Promise.all([directoryRefreshBeforeInvitations(force),refreshSavedEventInvitations(force)])};
 document.addEventListener('click',event=>{
  if(event.target.closest('[data-preview-general-invitation]')){paintGeneralInvitation(true);return}
  const answer=event.target.closest('[data-event-invitation-answer]');if(answer){void saveGeneralInvitationAnswer(answer.dataset.eventInvitationAnswer);return}

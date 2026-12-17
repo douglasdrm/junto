@@ -168,25 +168,37 @@ async function refreshActiveOnlineTrip(){
   if(Number(data.revision)<=Number(link.revision||0))return toast('As confirmações já estão atualizadas.');
   try{mergeOnlineBundle(data.payload,data.trip_id,data.revision);toast('Confirmações e dados online atualizados.')}catch(loadError){console.error(loadError);toast('A versão online deste planejamento é incompatível.','error')}
 }
-const planningDirectory={userId:null,items:[],loaded:false,loading:false,error:''};
+const planningDirectory={userId:null,items:[],loaded:false,loading:false,error:'',loadedAt:0};
 function planningAccessRole(item){return item.role==='organizer'?'organizer':'participant'}
 function eventMapQuery(item){return String(item.address||'').trim()||String(item.region||'').trim()}
-async function refreshPlanningDirectory(){
+// Listagem leve: metadados extraídos no servidor (list_my_planning_directory).
+// O payload completo de cada snapshot só desce ao abrir o planejamento.
+// Sem a migration (ambiente antigo), cai para o caminho anterior.
+async function fetchPlanningDirectoryItems(){
+  const {data,error}=await juntoOnline.client.rpc('list_my_planning_directory');
+  if(!error)return Array.isArray(data)?data:[];
+  if(error.code!=='PGRST202'&&!/list_my_planning_directory|schema cache/i.test(error.message||''))throw error;
+  const [views,snapshots]=await Promise.all([
+    juntoOnline.client.rpc('list_my_trip_views'),
+    juntoOnline.client.from('trip_snapshots').select('trip_id,payload,revision,updated_at').order('updated_at',{ascending:false})
+  ]);
+  if(views.error)throw views.error;
+  if(snapshots.error)throw snapshots.error;
+  const merged=new Map((Array.isArray(views.data)?views.data:[]).map(item=>[item.trip_id,item]));
+  for(const snapshot of snapshots.data||[]){const item=snapshot.payload?.trip||{};merged.set(snapshot.trip_id,{...merged.get(snapshot.trip_id),trip_id:snapshot.trip_id,role:'organizer',name:item.name,event_type:item.eventType==='event'?'celebration':'trip',updated_at:snapshot.updated_at,revision:snapshot.revision,details:item,participantCount:(snapshot.payload?.people||[]).filter(person=>!person.removedFromTrip).length})}
+  return [...merged.values()];
+}
+async function refreshPlanningDirectory(force=false){
   const userId=juntoOnline.user?.id;if(!userId)return;
-  if(planningDirectory.userId!==userId)Object.assign(planningDirectory,{userId,items:[],loaded:false,loading:false,error:''});
+  if(planningDirectory.userId!==userId)Object.assign(planningDirectory,{userId,items:[],loaded:false,loading:false,error:'',loadedAt:0});
   if(planningDirectory.loading)return;
+  // Voltar para a aba não refaz a consulta a cada alt-tab; botão Atualizar força.
+  if(!force&&planningDirectory.loaded&&Date.now()-planningDirectory.loadedAt<30000)return;
   planningDirectory.loading=true;planningDirectory.error='';
   try{
-    const [views,snapshots]=await Promise.all([
-      juntoOnline.client.rpc('list_my_trip_views'),
-      juntoOnline.client.from('trip_snapshots').select('trip_id,payload,updated_at').order('updated_at',{ascending:false})
-    ]);
+    const items=await fetchPlanningDirectoryItems();
     if(juntoOnline.user?.id!==userId)return;
-    if(views.error)throw views.error;
-    if(snapshots.error)throw snapshots.error;
-    const merged=new Map((Array.isArray(views.data)?views.data:[]).map(item=>[item.trip_id,item]));
-    for(const snapshot of snapshots.data||[]){const item=snapshot.payload?.trip||{};merged.set(snapshot.trip_id,{...merged.get(snapshot.trip_id),trip_id:snapshot.trip_id,role:'organizer',name:item.name,event_type:item.eventType==='event'?'celebration':'trip',updated_at:snapshot.updated_at,details:item,participantCount:(snapshot.payload?.people||[]).filter(person=>!person.removedFromTrip).length})}
-    planningDirectory.items=[...merged.values()].sort((a,b)=>(b.updated_at||'').localeCompare(a.updated_at||''));planningDirectory.loaded=true;
+    planningDirectory.items=items.sort((a,b)=>(b.updated_at||'').localeCompare(a.updated_at||''));planningDirectory.loaded=true;planningDirectory.loadedAt=Date.now();
   }catch(error){if(juntoOnline.user?.id===userId)planningDirectory.error='Não foi possível atualizar seus planejamentos. Tente novamente.'}
   finally{if(planningDirectory.userId===userId){planningDirectory.loading=false;if(db.simplePage==='viagens'&&!juntoOnline.participantTripId)render()}}
 }
@@ -201,7 +213,7 @@ function planningDirectorySection(role,title,description){
 }
 function onlinePlanningPage(){
   const userId=juntoOnline.user?.id;
-  if(planningDirectory.userId!==userId)Object.assign(planningDirectory,{userId,items:[],loaded:false,loading:false,error:''});
+  if(planningDirectory.userId!==userId)Object.assign(planningDirectory,{userId,items:[],loaded:false,loading:false,error:'',loadedAt:0});
   if(!planningDirectory.loaded&&!planningDirectory.loading&&!planningDirectory.error)queueMicrotask(()=>refreshPlanningDirectory());
   const status=planningDirectory.loading||!planningDirectory.loaded&&!planningDirectory.error?'<p class="help" role="status">Carregando seus planejamentos…</p>':'';
   const error=planningDirectory.error?`<div class="notice warn" role="alert">${esc(planningDirectory.error)} <button type="button" class="button secondary small" data-refresh-planning-directory>Tentar novamente</button></div>`:'';
@@ -214,7 +226,7 @@ async function updateDirectoryCover(remoteTripId,file){
     const image=await tripCoverData(file),{data,error}=await juntoOnline.client.from('trip_snapshots').select('trip_id,payload,revision').eq('trip_id',remoteTripId).single();
     if(error)throw error;
     mergeOnlineBundle(data.payload,data.trip_id,data.revision);trip().coverImage=image;saveLocal();
-    if(await syncTripSnapshotById(db.active)){closeModal();await refreshPlanningDirectory();if(!juntoOnline.participantTripId&&db.simplePage!=='viagens')render();toast('Foto do evento atualizada.')}
+    if(await syncTripSnapshotById(db.active)){closeModal();await refreshPlanningDirectory(true);if(!juntoOnline.participantTripId&&db.simplePage!=='viagens')render();toast('Foto do evento atualizada.')}
   }catch(error){toast(error.message==='image too large'?'Escolha uma imagem de até 10 MB.':'Não foi possível atualizar a foto. Tente novamente.','error')}
 }
 window.addEventListener('change',event=>{const input=event.target.closest('[data-directory-upload]');if(input){event.stopImmediatePropagation();void updateDirectoryCover(input.dataset.directoryUpload,input.files?.[0])}},true);
@@ -292,12 +304,37 @@ async function acceptPendingInvite(){
 }
 async function restoreOnlineTrips(){
   const userId=juntoOnline.user?.id;if(!userId||juntoOnline.restoring||juntoOnline.restoredFor===userId)return;
-  juntoOnline.restoring=true;const {data:views,error:viewsError}=await juntoOnline.client.rpc('list_my_trip_views');if(juntoOnline.user?.id!==userId)return;if(!viewsError){const remembered=localStorage.getItem(`junto_participant_trip:${userId}`),selected=views?.find(item=>item.trip_id===remembered);if(selected?.role==='participant'){juntoOnline.restoring=false;juntoOnline.restoredFor=userId;await showParticipantTrip(selected.trip_id);return}if(remembered&&!selected)rememberParticipantTrip(null)}if(!viewsError&&views?.length===1&&views[0].role==='participant'){juntoOnline.restoring=false;juntoOnline.restoredFor=userId;await showParticipantTrip(views[0].trip_id);return}if(!viewsError&&views?.length>1&&views.every(item=>item.role==='participant')){juntoOnline.restoring=false;juntoOnline.restoredFor=userId;openPlanningDirectory();return}if(!viewsError&&!views?.length&&juntoOnline.user?.is_anonymous){juntoOnline.restoring=false;juntoOnline.restoredFor=userId;renderGuestAccessUnavailable();return}const {data,error}=await juntoOnline.client.from('trip_snapshots').select('trip_id,payload,revision,updated_at').order('updated_at',{ascending:false});if(juntoOnline.user?.id!==userId)return;juntoOnline.restoring=false;juntoOnline.restoredFor=userId;
-  if(error){console.error(error);toast('Você entrou, mas não foi possível carregar seus planejamentos online.','error');return}
-  const currentLink=activeOnlineLink(),currentOnline=currentLink&&(data||[]).find(item=>item.trip_id===currentLink.tripId);if(currentOnline){if(Number(currentOnline.revision)>Number(currentLink.revision||0)){try{mergeOnlineBundle(currentOnline.payload,currentOnline.trip_id,currentOnline.revision);toast('O planejamento foi atualizado com as alterações compartilhadas.')}catch(loadError){console.error(loadError);toast('A atualização online deste planejamento é incompatível.','error')}}return}
-  if(data?.length===1){const item=data[0];try{mergeOnlineBundle(item.payload,item.trip_id,item.revision);toast('Seu planejamento online foi carregado.')}catch(loadError){console.error(loadError);toast('O planejamento online encontrado é incompatível.','error')}return}
-  if(data?.length>1)openPlanningDirectory();
-  if(!data?.length)toast('Conta conectada, mas nenhum planejamento online foi encontrado.','error');
+  juntoOnline.restoring=true;
+  let items;
+  try{items=await fetchPlanningDirectoryItems()}catch(error){
+    if(juntoOnline.user?.id!==userId)return;
+    juntoOnline.restoring=false;juntoOnline.restoredFor=userId;
+    console.error(error);toast('Você entrou, mas não foi possível carregar seus planejamentos online.','error');return;
+  }
+  if(juntoOnline.user?.id!==userId)return;
+  const remembered=localStorage.getItem(`junto_participant_trip:${userId}`),selected=items.find(item=>item.trip_id===remembered);
+  if(selected?.role==='participant'){juntoOnline.restoring=false;juntoOnline.restoredFor=userId;await showParticipantTrip(selected.trip_id);return}
+  if(remembered&&!selected)rememberParticipantTrip(null);
+  if(items.length===1&&items[0].role==='participant'){juntoOnline.restoring=false;juntoOnline.restoredFor=userId;await showParticipantTrip(items[0].trip_id);return}
+  if(items.length>1&&items.every(item=>item.role==='participant')){juntoOnline.restoring=false;juntoOnline.restoredFor=userId;openPlanningDirectory();return}
+  if(!items.length&&juntoOnline.user?.is_anonymous){juntoOnline.restoring=false;juntoOnline.restoredFor=userId;renderGuestAccessUnavailable();return}
+  juntoOnline.restoring=false;juntoOnline.restoredFor=userId;
+  const organized=items.filter(item=>item.role==='organizer');
+  const currentLink=activeOnlineLink(),currentOnline=currentLink&&organized.find(item=>item.trip_id===currentLink.tripId);
+  // Só baixa o snapshot completo do planejamento que vai ser aberto/atualizado.
+  const openSnapshot=async item=>{
+    const {data,error}=await juntoOnline.client.from('trip_snapshots').select('trip_id,payload,revision').eq('trip_id',item.trip_id).single();
+    if(error||juntoOnline.user?.id!==userId)return false;
+    try{mergeOnlineBundle(data.payload,data.trip_id,data.revision);return true}
+    catch(loadError){console.error(loadError);toast('O planejamento online encontrado é incompatível.','error');return false}
+  };
+  if(currentOnline){
+    if(Number(currentOnline.revision)>Number(currentLink.revision||0)&&await openSnapshot(currentOnline))toast('O planejamento foi atualizado com as alterações compartilhadas.');
+    return;
+  }
+  if(organized.length===1){if(await openSnapshot(organized[0]))toast('Seu planejamento online foi carregado.');return}
+  if(organized.length>1)openPlanningDirectory();
+  if(!organized.length)toast('Conta conectada, mas nenhum planejamento online foi encontrado.','error');
 }
 async function resumeAuthenticatedAccount(){
   await loadOnlineProfile();if(juntoOnline.recoveryPending){passwordUpdateModal();return}if(juntoOnline.guestUpgradePending){guestPasswordModal();return}if(juntoOnline.invitesReady&&pendingJoin()){joinTripModal();return}if(juntoOnline.invitesReady&&await acceptPendingInvite())return;if((pendingInvite()||pendingJoin())&&!juntoOnline.invitesReady)toast('O convite será liberado após a atualização segura do banco.','error');await restoreOnlineTrips();
@@ -359,7 +396,7 @@ window.addEventListener('click',async event=>{
   const pastePhoto=event.target.closest('[data-directory-paste]');if(pastePhoto){event.preventDefault();event.stopImmediatePropagation();modal('Colar foto','Copie uma imagem e pressione Ctrl+V na área abaixo.',`<div tabindex="0" class="card" data-directory-paste-zone="${esc(pastePhoto.dataset.directoryPaste)}">Clique aqui e pressione Ctrl+V</div>`);document.querySelector('[data-directory-paste-zone]')?.focus();return}
   if(event.target.closest('[data-include-organizer]')){event.preventDefault();event.stopImmediatePropagation();if(!juntoOnline.user||juntoOnline.participantTripId||!activeOnlineLink())return;const next=cloneOnline(db);if(!includeOrganizerParticipant(next,db.active))return;db=next;syncSimplePeoplePlan();saveLocal();render();if(await syncTripSnapshotById(db.active))toast('Você está na lista de participantes e da caixinha.');return}
   const guestSection=event.target.closest('[data-guest-section]');if(guestSection){event.preventDefault();event.stopImmediatePropagation();document.querySelectorAll('[data-guest-section]').forEach(button=>button.classList.toggle('active',button===guestSection));closeMenu();document.getElementById(guestSection.dataset.guestSection)?.scrollIntoView({behavior:'smooth',block:'start'});return}
-  if(event.target.closest('[data-refresh-planning-directory]')){event.preventDefault();event.stopImmediatePropagation();void refreshPlanningDirectory();return}
+  if(event.target.closest('[data-refresh-planning-directory]')){event.preventDefault();event.stopImmediatePropagation();void refreshPlanningDirectory(true);return}
   if(event.target.closest('[data-simple-page="viagens"]')){event.preventDefault();event.stopImmediatePropagation();openPlanningDirectory()}
 },true);
 
