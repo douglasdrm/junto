@@ -10,7 +10,7 @@ begin
  select id into owner_id from auth.users where email_confirmed_at is not null and not coalesce(is_anonymous,false) order by created_at limit 1;
  perform set_config('request.jwt.claim.sub',owner_id::text,true);
  insert into public.travel_groups(id,owner_id,name) values(g,owner_id,'Sync dedupe fixture');
- insert into public.trips(id,group_id,organizer_id,name) values(t,g,owner_id,'Dedupe');
+ insert into public.trips(id,group_id,organizer_id,name) values(t,g,owner_id,'Nome velho do diretório');
  payload:=jsonb_build_object('schemaVersion',1,'exportedAt','2026-12-17T10:00:00Z',
    'trip',jsonb_build_object('id','local-1','name','Dedupe','groupId',g::text),
    'group',jsonb_build_object('id',g::text,'name','Sync dedupe fixture'),
@@ -25,6 +25,10 @@ begin
  select revision,updated_at into stored_rev,stored_at from public.trip_snapshots where trip_id=t;
  if rev<>5 or stored_rev<>5 or stored_at<>'2026-12-17T10:00:00Z'::timestamptz then
    raise exception 'unchanged sync wrote: rev=% stored=% at=%',rev,stored_rev,stored_at;
+ end if;
+ -- Mas a linha de diretório em trips reconcilia mesmo sem mudança.
+ if (select name from public.trips where id=t)<>'Dedupe' then
+   raise exception 'unchanged sync did not reconcile directory row';
  end if;
 
  -- Mesmo conteúdo com revisão esperada velha: adota a atual, sem conflito.
