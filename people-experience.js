@@ -51,7 +51,7 @@ notificationItemMarkup=function(item){if(item.type!=='invitation_maybe')return n
 const notificationPanelBeforeResponses=notificationPanelMarkup;
 notificationPanelMarkup=function(){return notificationPanelBeforeResponses().replace('Vínculos e compras aguardando sua conferência nos planejamentos que você administra.','Pedidos de acesso, compras e respostas aos convites dos seus planejamentos.')};
 document.addEventListener('click',async event=>{
- if(event.target.closest('[data-workspace-refresh]')){void refreshPlanningDirectory();return}
+ if(event.target.closest('[data-workspace-refresh]')){void refreshPlanningDirectory(true);return}
  if(event.target.closest('[data-open-planning-directory]')){openPlanningDirectory();return}
  if(event.target.closest('[data-refresh-invitation-responses]')){void refreshOrganizerResponses(true);return}
  const avatarButton=event.target.closest('[data-open-event-people]');
