@@ -62,7 +62,7 @@ async function publishNewPlanning(state,localTripId){
     const {data,error}=await juntoOnline.client.rpc('import_local_trip',{payload,content_hash:hash});
     if(error)throw error;
     if(!data?.trip_id)throw new Error('O servidor não confirmou a criação.');
-    state.onlineTrips={...state.onlineTrips,[localTripId]:{tripId:data.trip_id,revision:Number(data.revision)||1}};
+    state.onlineTrips={...state.onlineTrips,[localTripId]:{tripId:data.trip_id,revision:Number(data.revision)||1,syncedHash:await bundleHash(payload)}};
     return true;
   }catch(error){showOnlineFailure('Não foi possível criar o planejamento online',error,'Tente novamente. Os dados preenchidos foram preservados.');return false}
   finally{creatingOnlinePlanning=false}
@@ -73,6 +73,21 @@ function rememberParticipantTrip(remoteTripId){
   if(remoteTripId){localStorage.setItem(key,remoteTripId);localStorage.setItem(`junto_selected_event:${userId}`,remoteTripId)}else localStorage.removeItem(key);
 }
 async function contentHash(payload){const bytes=new TextEncoder().encode(JSON.stringify(payload)),digest=await crypto.subtle.digest('SHA-256',bytes);return [...new Uint8Array(digest)].map(value=>value.toString(16).padStart(2,'0')).join('')}
+// Hash do conteúdo do bundle para dedupe do sync: exportedAt muda a cada
+// montagem e a ordem das chaves não é conteúdo, então os dois ficam fora.
+function stableBundleText(value){
+  if(Array.isArray(value))return '['+value.map(stableBundleText).join(',')+']';
+  if(value&&typeof value==='object')return '{'+Object.keys(value).sort().map(key=>JSON.stringify(key)+':'+stableBundleText(value[key])).join(',')+'}';
+  return JSON.stringify(value)??'null';
+}
+async function bundleHash(payload){
+  if(!payload)return '';
+  try{
+    const {exportedAt,...content}=payload;
+    const bytes=new TextEncoder().encode(stableBundleText(content)),digest=await crypto.subtle.digest('SHA-256',bytes);
+    return [...new Uint8Array(digest)].map(value=>value.toString(16).padStart(2,'0')).join('');
+  }catch{return ''} // sem crypto/TextEncoder, dedupe desliga e o sync segue como antes
+}
 function persistOnlineLink(localTripId,link){onlineLinks()[localTripId]=link;saveLocal();updateAccountButton()}
 function tripOnlinePanel(){
   const current=trip(),link=activeOnlineLink(),terms=onlinePlanTerms(current);
@@ -123,26 +138,33 @@ async function importActiveTrip(askConfirmation=true){
   const payload=tripBundle(),hash=await contentHash(payload),button=document.querySelector('[data-online-import]');if(button)button.disabled=true;
   const {data,error}=await juntoOnline.client.rpc('import_local_trip',{payload,content_hash:hash});
   if(error){if(button)button.disabled=false;showOnlineFailure('Não foi possível levar o planejamento para a conta',error,'Falha desconhecida ao salvar o planejamento.');return false}
-  persistOnlineLink(db.active,{tripId:data.trip_id,revision:Number(data.revision)||1});if(askConfirmation)accountModal();toast(`${terms.title} salv${terms.article==='o'?'o':'a'} na sua conta e sincronização ativada.`);
+  persistOnlineLink(db.active,{tripId:data.trip_id,revision:Number(data.revision)||1,syncedHash:await bundleHash(payload)});if(askConfirmation)accountModal();toast(`${terms.title} salv${terms.article==='o'?'o':'a'} na sua conta e sincronização ativada.`);
   return true;
 }
-function scheduleOnlineSync(){clearTimeout(juntoOnline.syncTimer);const link=activeOnlineLink();if(!juntoOnline.user||!link||link.conflict)return;if(juntoOnline.syncing){juntoOnline.syncQueued=true;return}juntoOnline.syncTimer=setTimeout(syncActiveTrip,900)}
+function scheduleOnlineSync(){clearTimeout(juntoOnline.syncTimer);const link=activeOnlineLink();if(!juntoOnline.user||!link||link.conflict)return;if(juntoOnline.syncing){juntoOnline.syncQueued=true;return}juntoOnline.syncTimer=setTimeout(syncActiveTrip,1500)}
 function mergeRemoteJoinedParticipants(localTripId,payload){
   const remotePeople=(payload?.people||[]).filter(person=>person.joinedByLink===true&&person.removedFromTrip!==true),localIds=new Set((db.people||[]).filter(person=>person.trip===localTripId).map(person=>person.id)),additions=remotePeople.filter(person=>!localIds.has(person.id));if(!additions.length)return 0;
   const memberIds=new Set(additions.map(person=>person.memberId).filter(Boolean)),localMemberIds=new Set((db.members||[]).map(member=>member.id));(payload.members||[]).filter(member=>memberIds.has(member.id)&&!localMemberIds.has(member.id)).forEach(member=>db.members.push(cloneOnline(member)));
   additions.forEach(person=>db.people.push(cloneOnline(person)));if(db.active===localTripId&&typeof syncSimplePeoplePlan==='function')syncSimplePeoplePlan();return additions.length;
 }
 async function resolveJoinedParticipantConflict(localTripId,link){
-  const {data,error}=await juntoOnline.client.from('trip_snapshots').select('payload,revision').eq('trip_id',link.tripId).single();if(error)return false;const localIds=new Set((db.people||[]).filter(person=>person.trip===localTripId).map(person=>person.id)),joinedCount=(data.payload?.people||[]).filter(person=>person.joinedByLink===true&&person.removedFromTrip!==true&&!localIds.has(person.id)).length,revisionDelta=Number(data.revision)-Number(link.revision);if(!joinedCount||revisionDelta!==joinedCount)return false;const added=mergeRemoteJoinedParticipants(localTripId,data.payload);link.revision=Number(data.revision);link.conflict=false;saveLocal();toast(`${added} nova${added===1?' confirmação incorporada':'s confirmações incorporadas'} antes de salvar.`);return true;
+  const {data,error}=await juntoOnline.client.from('trip_snapshots').select('payload,revision').eq('trip_id',link.tripId).single();if(error)return false;const localIds=new Set((db.people||[]).filter(person=>person.trip===localTripId).map(person=>person.id)),joinedCount=(data.payload?.people||[]).filter(person=>person.joinedByLink===true&&person.removedFromTrip!==true&&!localIds.has(person.id)).length,revisionDelta=Number(data.revision)-Number(link.revision);if(!joinedCount||revisionDelta!==joinedCount)return false;const added=mergeRemoteJoinedParticipants(localTripId,data.payload);link.revision=Number(data.revision);link.conflict=false;delete link.syncedHash;saveLocal();toast(`${added} nova${added===1?' confirmação incorporada':'s confirmações incorporadas'} antes de salvar.`);return true;
 }
 async function syncActiveTrip(){
-  clearTimeout(juntoOnline.syncTimer);juntoOnline.syncTimer=null;const link=activeOnlineLink();if(!juntoOnline.user||!link||link.conflict||juntoOnline.syncing)return;juntoOnline.syncing=true;juntoOnline.syncQueued=false;
-  const {data,error}=await juntoOnline.client.rpc('sync_trip_snapshot',{target_trip:link.tripId,new_payload:tripBundle(),expected_revision:link.revision});juntoOnline.syncing=false;
+  clearTimeout(juntoOnline.syncTimer);juntoOnline.syncTimer=null;const link=activeOnlineLink();if(!juntoOnline.user||!link||link.conflict||juntoOnline.syncing)return;
+  const payload=tripBundle(),hash=await bundleHash(payload);
+  // Nada mudou desde o último sync confirmado: não reenvia o bundle inteiro.
+  if(hash&&hash===link.syncedHash)return;
+  juntoOnline.syncing=true;juntoOnline.syncQueued=false;
+  const {data,error}=await juntoOnline.client.rpc('sync_trip_snapshot',{target_trip:link.tripId,new_payload:payload,expected_revision:link.revision});juntoOnline.syncing=false;
   if(error){if(error.message?.includes('sync conflict')){if(await resolveJoinedParticipantConflict(db.active,link)){await syncActiveTrip();return}link.conflict=true;saveLocal();toast(onlineError(error),'error')}else toast('Alteração salva neste navegador; a sincronização online será tentada novamente.','error');return}
-  link.revision=Number(data);link.conflict=false;saveLocal();updateOnlineNote();if(juntoOnline.syncQueued)scheduleOnlineSync();
+  link.revision=Number(data);link.conflict=false;link.syncedHash=hash;saveLocal();updateOnlineNote();if(juntoOnline.syncQueued)scheduleOnlineSync();
 }
 async function syncTripSnapshotById(localTripId){
-  const link=onlineLinks()[localTripId],payload=tripBundleFor(localTripId);if(!juntoOnline.user||!link||!payload||link.conflict)return false;const {data,error}=await juntoOnline.client.rpc('sync_trip_snapshot',{target_trip:link.tripId,new_payload:payload,expected_revision:link.revision});if(error){if(error.message?.includes('sync conflict')&&await resolveJoinedParticipantConflict(localTripId,link))return syncTripSnapshotById(localTripId);if(error.message?.includes('sync conflict'))link.conflict=true;saveLocal();toast(onlineError(error,'Não foi possível sincronizar este planejamento.'),'error');return false}link.revision=Number(data);link.conflict=false;saveLocal();updateOnlineNote();return true;
+  const link=onlineLinks()[localTripId],payload=tripBundleFor(localTripId);if(!juntoOnline.user||!link||!payload||link.conflict)return false;
+  const hash=await bundleHash(payload);
+  if(hash&&hash===link.syncedHash)return true;
+  const {data,error}=await juntoOnline.client.rpc('sync_trip_snapshot',{target_trip:link.tripId,new_payload:payload,expected_revision:link.revision});if(error){if(error.message?.includes('sync conflict')&&await resolveJoinedParticipantConflict(localTripId,link))return syncTripSnapshotById(localTripId);if(error.message?.includes('sync conflict'))link.conflict=true;saveLocal();toast(onlineError(error,'Não foi possível sincronizar este planejamento.'),'error');return false}link.revision=Number(data);link.conflict=false;link.syncedHash=hash;saveLocal();updateOnlineNote();return true;
 }
 save=function(){saveLocal();scheduleOnlineSync()};
 function mergeOnlineBundle(payload,remoteTripId,revision,openOverview=false){
@@ -152,7 +174,11 @@ function mergeOnlineBundle(payload,remoteTripId,revision,openOverview=false){
   tripScopedKeys.forEach(key=>{const records=[...new Map((payload[key]||[]).map(item=>[item.id,item])).values()];db[key]=(db[key]||[]).filter(item=>item.trip!==localTripId);db[key].push(...records)});
   groupScopedKeys.forEach(key=>{const records=[...new Map((payload[key]||[]).map(item=>[item.id,item])).values()];db[key]=(db[key]||[]).filter(item=>item.groupId!==groupId);db[key].push(...records)});
   if(openOverview){db.simplePage='inicio';db.legacyPage='';db.page='inicio'}
-  if(payload.shoppingYear)db.shoppingYear=payload.shoppingYear;db.active=localTripId;db.activeGroupId=groupId;onlineLinks()[localTripId]={tripId:remoteTripId,revision:Number(revision)||1};saveLocal();render();updateAccountButton();
+  if(payload.shoppingYear)db.shoppingYear=payload.shoppingYear;db.active=localTripId;db.activeGroupId=groupId;const mergedLink={tripId:remoteTripId,revision:Number(revision)||1};onlineLinks()[localTripId]=mergedLink;saveLocal();render();updateAccountButton();
+  // Marca o conteúdo recém-baixado como sincronizado para o próximo save()
+  // não reenviar o bundle inteiro sem mudança. Se algo mudar antes do hash
+  // terminar, o hash não bate e o sync acontece normalmente.
+  void bundleHash(tripBundleFor(localTripId)).then(hash=>{if(onlineLinks()[localTripId]===mergedLink&&hash){mergedLink.syncedHash=hash;saveLocal()}});
 }
 async function loadOnlineTrip(remoteTripId){
   const loadingAccount=juntoOnline.user?.id;
