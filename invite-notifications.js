@@ -57,7 +57,7 @@ function decorateAdminNotifications(){
 async function refreshAdminNotifications(force=false){
  const userId=juntoOnline.user?.id;if(!userId||juntoOnline.user.is_anonymous){decorateAdminNotifications();return}
  if(adminNotifications.userId!==userId)Object.assign(adminNotifications,{userId,items:[],loaded:false,error:false,checkedAt:0,promise:null});
- if(!force&&adminNotifications.promise)return adminNotifications.promise;if(!force&&adminNotifications.loaded&&Date.now()-adminNotifications.checkedAt<45000){decorateAdminNotifications();return}
+ if(!force&&adminNotifications.promise)return adminNotifications.promise;if(!force&&adminNotifications.loaded&&Date.now()-adminNotifications.checkedAt<180000){decorateAdminNotifications();return}
  const sequence=++adminNotifications.sequence;
  const promise=(async()=>{try{const {data,error}=await juntoOnline.client.rpc('list_my_admin_notifications');if(error)throw error;if(juntoOnline.user?.id!==userId||adminNotifications.sequence!==sequence)return;Object.assign(adminNotifications,{items:data||[],loaded:true,error:false,checkedAt:Date.now()})}catch(error){if(juntoOnline.user?.id===userId&&adminNotifications.sequence===sequence)Object.assign(adminNotifications,{error:true,loaded:true,checkedAt:Date.now()})}finally{if(juntoOnline.user?.id===userId&&adminNotifications.sequence===sequence){adminNotifications.promise=null;decorateAdminNotifications()}}})();adminNotifications.promise=promise;return promise;
 }
@@ -66,10 +66,12 @@ const renderBeforeNotifications=render;
 render=function(...args){renderBeforeNotifications(...args);decorateAdminNotifications();if(juntoOnline.client&&juntoOnline.user&&!juntoOnline.user.is_anonymous)void refreshAdminNotifications()};
 const accessManagerBeforeNotifications=manageParticipantAccess;
 manageParticipantAccess=async function(...args){await accessManagerBeforeNotifications(...args);await refreshAdminNotifications(true)};
-window.addEventListener('focus',()=>{if(document.visibilityState!=='hidden')void refreshAdminNotifications(true)});
-window.addEventListener('online',()=>void refreshAdminNotifications(true));
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void refreshAdminNotifications(true)});
-setInterval(()=>{if(document.visibilityState!=='hidden'&&juntoOnline.user)void refreshAdminNotifications()},45000);
+// Voltar para a aba respeita o throttle de 3 minutos; só o botão Atualizar e ações
+// que mudam o estado forçam a consulta. Antes, cada alt-tab furava o throttle.
+window.addEventListener('focus',()=>{if(document.visibilityState!=='hidden')void refreshAdminNotifications()});
+window.addEventListener('online',()=>void refreshAdminNotifications());
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void refreshAdminNotifications()});
+setInterval(()=>{if(document.visibilityState!=='hidden'&&juntoOnline.user)void refreshAdminNotifications()},180000);
 window.addEventListener('click',async event=>{
  const button=event.target.closest('[data-invite-auth],[data-invite-retry],[data-admin-notifications],[data-notifications-refresh],[data-notification-review],[data-notification-purchase]');if(!button)return;event.preventDefault();event.stopImmediatePropagation();
  if(button.matches('[data-invite-auth]'))return authModal(button.dataset.inviteAuth);

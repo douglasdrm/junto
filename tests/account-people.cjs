@@ -19,7 +19,7 @@ const w=dom.window,tick=(ms=30)=>new Promise(r=>setTimeout(r,ms)),run=source=>w.
     if(s.missing)return {data:null,error:{message:'function not found'}};
     if(name==='get_account_people_workspace')return {data:{revision:s.revision,payload:s.payload,owned_trip_groups:s.owned},error:null};
     if(name==='save_account_people_workspace'){
-      if(s.conflictOnce||args.expected_revision!==s.revision){s.conflictOnce=false;return {data:null,error:{code:'40001',message:'revision conflict'}}}
+      if(s.conflictOnce||args.expected_revision!==s.revision){s.conflictOnce=false;return {data:{revision:s.revision,payload:s.payload,conflict:true},error:null}}
       s.revision++;s.payload=args.new_payload;return {data:{revision:s.revision,payload:s.payload},error:null};
     }
     return {data:null,error:{message:'unexpected '+name}};
@@ -64,6 +64,9 @@ const w=dom.window,tick=(ms=30)=>new Promise(r=>setTimeout(r,ms)),run=source=>w.
   assert(w.document.querySelector('#toasts').textContent.includes('outro aparelho'));
   assert.equal(run('accountPeople.revision'),w.server.revision,'revisão local acompanha a do servidor');
   const accountName=run(`db.groups.find(g=>g.id==='g1').name`);
+  // Regressão do loop de CPU (16/12/2026): depois do conflito, nenhum salvamento automático novo.
+  const savesAfterConflict=calls('save_account_people_workspace').length;await tick(2600);
+  assert.equal(calls('save_account_people_workspace').length,savesAfterConflict,'conflito não gera loop de salvamento');
 
   // Abrir um planejamento com snapshot antigo não desfaz os vínculos da conta; pessoas do snapshot são somadas.
   run(`saveFamilyLink({fromId:'ricardo',option:'parent',toId:'nicollas'});save();`);await tick(1350);

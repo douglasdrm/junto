@@ -43,11 +43,15 @@ begin
    'relationships','[]'::jsonb,'unexpected','x'),0);
  rev:=(result->>'revision')::bigint;
  if rev<>1 or result->'payload' ? 'unexpected' then raise exception 'first save wrong: %',result; end if;
+ -- Payload igual ao salvo: não escreve nem sobe a revisão.
  result:=public.save_account_people_workspace(result->'payload',1);
+ if (result->>'revision')::bigint<>1 or not coalesce((result->>'unchanged')::boolean,false) then raise exception 'unchanged save bumped revision: %',result; end if;
+ result:=public.save_account_people_workspace(jsonb_set(result->'payload','{groups,1,name}','"Amigos do peito"'),1);
  if (result->>'revision')::bigint<>2 then raise exception 'second save wrong'; end if;
- blocked:=false;
- begin perform public.save_account_people_workspace('{}'::jsonb,1); exception when serialization_failure then blocked:=true; end;
- if not blocked then raise exception 'stale revision accepted'; end if;
+ -- Revisão antiga: conflito devolvido sem erro (cliente antigo para de tentar; nada é sobrescrito).
+ result:=public.save_account_people_workspace('{}'::jsonb,1);
+ if not coalesce((result->>'conflict')::boolean,false) or (result->>'revision')::bigint<>2
+    or jsonb_array_length(result->'payload'->'groups')<>2 then raise exception 'stale revision not reported as conflict: %',result; end if;
  result:=public.get_account_people_workspace();
  if (result->>'revision')::bigint<>2 or jsonb_array_length(result->'payload'->'groups')<>2 then raise exception 'stored workspace wrong: %',result; end if;
 
