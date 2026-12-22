@@ -26,6 +26,7 @@ begin
  -- Nome novo pelo link: vira participante contribuindo, no snapshot e no plano.
  perform set_config('role','anon',true);perform set_config('request.jwt.claim.sub','',true);
  result:=public.claim_potluck_by_link(token,'','Beto',jsonb_build_array(jsonb_build_object('item_id',pudim,'quantity',1)),repeat('b',64));
+ perform set_config('role','none',true);
  if not exists(select 1 from public.trip_participants tp join public.group_members gm on gm.id=tp.member_id
    where tp.trip_id=t and gm.display_name='Beto' and tp.contributes and tp.removed_at is null) then
   raise exception 'Beto not auto-included contributing';
@@ -43,7 +44,9 @@ begin
 
  -- Escolher de novo com o mesmo nome não duplica participante nem sobe revisão à toa.
  select revision into rev_before from public.trip_snapshots where trip_id=t;
+ perform set_config('role','anon',true);
  perform public.claim_potluck_by_link(token,'','beto',jsonb_build_array(jsonb_build_object('item_id',pudim,'quantity',2)),repeat('c',64));
+ perform set_config('role','none',true);
  select count(*) into people_count from public.trip_participants tp join public.group_members gm on gm.id=tp.member_id
   where tp.trip_id=t and lower(gm.display_name)='beto' and tp.removed_at is null;
  if people_count<>1 then raise exception 'duplicate participant: %',people_count; end if;
@@ -52,7 +55,9 @@ begin
  end if;
 
  -- Nome igual ao cadastro salvo: reaproveita o cadastro, sem criar outro.
+ perform set_config('role','anon',true);
  perform public.claim_potluck_by_link(token,'','Tia Cris',jsonb_build_array(jsonb_build_object('item_id',pudim,'quantity',1)),repeat('d',64));
+ perform set_config('role','none',true);
  if (select count(*) from public.group_members where group_id=g and lower(display_name)='tia cris')<>1 then
   raise exception 'saved member duplicated';
  end if;
