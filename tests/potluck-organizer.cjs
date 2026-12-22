@@ -39,6 +39,11 @@ const reopen=async()=>{run(`document.querySelector('#app').innerHTML='<header cl
   assert(!doc.querySelector('[data-potluck-body]').hidden,'expandir mostra a lista');
   assert(doc.querySelector('#event-potluck').textContent.includes('Escolhido pelo link do WhatsApp'));
 
+  // Quem já entrou no evento pelo link: "Vincular cadastro" aparece sempre para o organizador.
+  run(`window.fixture.items[0].claims[0].participant_ref='p-auto';`);await reopen();
+  assert(doc.querySelector('[data-potluck-include="Beto"][data-potluck-auto-ref="p-auto"]'),'Vincular cadastro visível sem depender de sincronização');
+  run(`window.fixture.items[0].claims[0].participant_ref=null;`);await reopen();
+
   // Anotar para participante: vários itens de uma vez.
   doc.querySelector('.section-head [data-potluck-assign]').click();await tick();
   assert.equal(doc.getElementById('modal-title').textContent,'Anotar para alguém');
