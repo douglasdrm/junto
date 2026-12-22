@@ -80,8 +80,14 @@ begin
  return person_id;
 end $$;
 
+-- Em produção os nomes dos parâmetros diferem dos das migrations antigas;
+-- drop + recriação (com grants refeitos no fim) em vez de create or replace.
+drop function if exists public.claim_potluck_by_link(text,text,text,jsonb,text);
+drop function if exists public.claim_potluck_by_guest(text,jsonb);
+drop function if exists public.claim_potluck_for_person(uuid,text,text,jsonb);
+
 -- Link do grupo: inclui no evento+rateio antes de gravar a escolha.
-create or replace function public.claim_potluck_by_link(raw_token text, person_ref text, person_name text, selections jsonb, device_key text) returns jsonb
+create function public.claim_potluck_by_link(raw_token text, person_ref text, person_name text, selections jsonb, device_key text) returns jsonb
 language plpgsql security definer set search_path='' as $$
 declare t uuid:=public.potluck_link_trip(raw_token); s public.event_potluck_settings; snap jsonb; device text:=public.potluck_device_hash(device_key);
  who text; ref text:=nullif(btrim(person_ref),''); guest text;
@@ -113,7 +119,7 @@ begin
 end $$;
 
 -- Link pessoal de quem ainda estava só com o nome: inclui ao trocar a escolha.
-create or replace function public.claim_potluck_by_guest(guest_token text, selections jsonb) returns jsonb
+create function public.claim_potluck_by_guest(guest_token text, selections jsonb) returns jsonb
 language plpgsql security definer set search_path='' as $$
 declare g public.event_potluck_guests:=public.potluck_guest_by_token(guest_token); s public.event_potluck_settings; ref text;
 begin
@@ -127,7 +133,7 @@ begin
 end $$;
 
 -- Organizador anota por alguém: nome livre também entra no evento+rateio.
-create or replace function public.claim_potluck_for_person(target_trip uuid, person_ref text, person_name text, selections jsonb) returns jsonb
+create function public.claim_potluck_for_person(target_trip uuid, person_ref text, person_name text, selections jsonb) returns jsonb
 language plpgsql security definer set search_path='' as $$
 declare s public.event_potluck_settings; who text; ref text:=nullif(btrim(person_ref),''); typed text:=btrim(regexp_replace(coalesce(person_name,''),'\s+',' ','g'));
 begin
@@ -160,5 +166,11 @@ begin
 end $$;
 
 revoke all on function public.potluck_auto_include(uuid,text,text) from public, anon, authenticated;
+revoke all on function public.claim_potluck_by_link(text,text,text,jsonb,text),
+  public.claim_potluck_by_guest(text,jsonb) from public;
+grant execute on function public.claim_potluck_by_link(text,text,text,jsonb,text),
+  public.claim_potluck_by_guest(text,jsonb) to anon, authenticated;
+revoke all on function public.claim_potluck_for_person(uuid,text,text,jsonb) from public, anon;
+grant execute on function public.claim_potluck_for_person(uuid,text,text,jsonb) to authenticated;
 
 commit;
