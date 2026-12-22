@@ -88,3 +88,13 @@
 .potluck-requests{margin:12px 0;padding:14px 16px;border-radius:16px;background:#fff7e6;border:1px solid #f2d59b}
 .potluck-requests h3{margin:0 0 8px;font-size:16px}.potluck-request{padding:8px 0;border-top:1px solid #f2d59b}.potluck-request:first-of-type{border-top:0}.potluck-request p{margin:0 0 8px;overflow-wrap:anywhere}
 .potluck-join-items{margin:0 0 8px;padding-left:20px}
+
+.potluck-actions{align-items:center}
+.potluck-icon-btn{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;border:1px solid #dbe2f2;background:#eef1fa;color:#26355c;cursor:pointer;flex:none}
+.potluck-icon-btn:hover{background:#e2e8f8}
+.potluck-icon-btn:focus-visible{outline:2px solid var(--color-primary,#3157d5);outline-offset:2px}
+.potluck-icon{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.potluck-icon-send{background:#e7f8ee;border-color:#bfe9d2;color:#128c4b}
+.potluck-icon-send:hover{background:#d3f2e0}
+.potluck-icon-collapse .potluck-icon{transition:transform .15s}
+.potluck-icon-collapse.is-collapsed .potluck-icon{transform:rotate(-90deg)}
