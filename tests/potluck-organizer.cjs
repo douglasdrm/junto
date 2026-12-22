@@ -32,7 +32,7 @@ const reopen=async()=>{run(`document.querySelector('#app').innerHTML='<header cl
   // Lista minimizável: some o corpo, fica o cabeçalho, e lembra a escolha.
   doc.querySelector('[data-potluck-collapse]').click();await tick();
   assert(doc.querySelector('[data-potluck-body]').hidden,'minimizar esconde a lista');
-  assert.equal(doc.querySelector('[data-potluck-collapse]').textContent,'Expandir lista');
+  assert.equal(doc.querySelector('[data-potluck-collapse]').getAttribute('aria-label'),'Expandir lista');
   await reopen();
   assert(doc.querySelector('[data-potluck-body]').hidden,'minimizado persiste ao recarregar a seção');
   doc.querySelector('[data-potluck-collapse]').click();await tick();

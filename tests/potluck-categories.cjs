@@ -26,7 +26,7 @@ const rows=()=>[...doc.querySelectorAll('#potluck-categories-form .potluck-categ
   await reopen();
   assert.deepEqual(tabs(),['Acompanhamentos','Sobremesas','Bebidas','Outros'],'sem categorias salvas: ordem padrão');
 
-  doc.querySelector('[data-potluck-categories]').click();await tick();
+  doc.querySelector('[data-potluck-settings]').click();await tick();doc.querySelector('[data-potluck-categories]').click();await tick();
   assert.equal(doc.getElementById('modal-title').textContent,'Categorias da lista');
   assert.deepEqual(rows(),['Pratos principais','Acompanhamentos','Sobremesas','Bebidas'],'padrões aparecem mesmo vazias; Outros fica fora');
   const row=name=>[...doc.querySelectorAll('#potluck-categories-form .potluck-category-row')].find(r=>r.dataset.original===name);
@@ -54,7 +54,7 @@ const rows=()=>[...doc.querySelectorAll('#potluck-categories-form .potluck-categ
   run(`closeModal()`);
 
   // Nome repetido é recusado antes de enviar.
-  doc.querySelector('[data-potluck-categories]').click();await tick();
+  doc.querySelector('[data-potluck-settings]').click();await tick();doc.querySelector('[data-potluck-categories]').click();await tick();
   doc.querySelector('[data-category-add]').click();doc.querySelector('#potluck-categories-form .potluck-category-row:last-child input').value='doces';
   doc.querySelector('#potluck-categories-form .primary').click();await tick();
   assert(doc.querySelector('#toasts').textContent.includes('mesmo nome'));
@@ -63,7 +63,7 @@ const rows=()=>[...doc.querySelectorAll('#potluck-categories-form .potluck-categ
 
   // Sem a migration: aviso com o nome certo.
   run(`window.missing=true`);
-  doc.querySelector('[data-potluck-categories]').click();await tick();
+  doc.querySelector('[data-potluck-settings]').click();await tick();doc.querySelector('[data-potluck-categories]').click();await tick();
   doc.querySelector('#potluck-categories-form .primary').click();await tick();
   assert(doc.querySelector('#toasts').textContent.includes('migration 20261204120000'));
   run(`closeModal();window.missing=false`);
