@@ -16,13 +16,10 @@ begin
  if public.preview_participant_access_link(token)->>'status' not in ('open','approved') then raise exception 'existing account in new event blocked';end if;
  begin perform public.request_participant_access(token);raise exception 'different account claimed existing person';exception when others then if sqlerrm<>'participant already linked' then raise;end if;end;
  perform set_config('request.jwt.claim.sub',guest::text,true);
- perform public.request_participant_access(token);
  -- Conta já ligada ao cadastro: acesso liberado sem aprovação (decisão 22/12/2026).
  if not public.can_access_trip(t) then raise exception 'linked account not granted';end if;
- select id into link_id from public.participant_access_links where token_hash=encode(extensions.digest(token,'sha256'),'hex');
+ if not exists(select 1 from public.trip_access where trip_id=t and profile_id=guest and role='participant') then raise exception 'granted access missing';end if;
  perform set_config('request.jwt.claim.sub',own::text,true);
- perform public.review_participant_access_link(link_id,true);
- if not exists(select 1 from public.trip_access where trip_id=t and profile_id=guest and role='participant') then raise exception 'approved access missing';end if;
  token:=public.create_participant_access_link(t,'existing-person');
  if public.preview_participant_access_link(token)->>'status'<>'approved' then raise exception 'resend existing access blocked';end if;
  if (select count(*) from public.trip_participants where trip_id=t)<>1 then raise exception 'duplicate participant';end if;
