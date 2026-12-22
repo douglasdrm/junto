@@ -165,7 +165,7 @@ function listaRender(){
   if(data.status==='closed'){root.innerHTML=head+'<div class="lista-notice"><p>A lista ainda não está aberta. Volte mais tarde.</p></div>';return}
   const error=lista.error?`<p class="lista-error" role="alert">${listaEsc(lista.error)}</p>`:'';
   if(lista.done){
-    root.innerHTML=head+`<section class="lista-done"><div class="lista-done-icon" aria-hidden="true">✓</div><h1>Pronto, ${listaEsc(lista.done.name)}!</h1><p>Anotamos que você vai levar:</p><ul class="lista-summary">${lista.done.items.map(i=>`<li><b>${listaEsc(i.name)}</b> · ${listaNumber(i.quantity)} ${listaEsc(i.unit)}</li>`).join('')}</ul>${listaGuestMarkup()}${listaJoinMarkup()}<button type="button" class="lista-secondary" data-again>Ver a lista</button></section>`;
+    root.innerHTML=head+`<section class="lista-done"><div class="lista-done-icon" aria-hidden="true">✓</div><h1>Pronto, ${listaEsc(lista.done.name)}!</h1><p>Anotamos que você vai levar. Você já está no evento e na divisão dos gastos:</p><ul class="lista-summary">${lista.done.items.map(i=>`<li><b>${listaEsc(i.name)}</b> · ${listaNumber(i.quantity)} ${listaEsc(i.unit)}</li>`).join('')}</ul>${listaGuestMarkup()}${listaJoinMarkup()}<button type="button" class="lista-secondary" data-again>Ver a lista</button></section>`;
     root.querySelector('h1')?.focus?.();return;
   }
   if(lista.step==='name'){
