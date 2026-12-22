@@ -13,11 +13,12 @@ begin
  insert into public.member_profile_links(member_id,profile_id,status,authorized_by) values(m,guest,'active',own);
  insert into public.trip_snapshots(trip_id,payload,revision,updated_by) values(t,snapshot,1,own);
  token:=public.create_participant_access_link(t,'existing-person');
- if public.preview_participant_access_link(token)->>'status'<>'open' then raise exception 'existing account in new event blocked';end if;
+ if public.preview_participant_access_link(token)->>'status' not in ('open','approved') then raise exception 'existing account in new event blocked';end if;
  begin perform public.request_participant_access(token);raise exception 'different account claimed existing person';exception when others then if sqlerrm<>'participant already linked' then raise;end if;end;
  perform set_config('request.jwt.claim.sub',guest::text,true);
  perform public.request_participant_access(token);
- if public.can_access_trip(t) then raise exception 'request granted access before approval';end if;
+ -- Conta já ligada ao cadastro: acesso liberado sem aprovação (decisão 22/12/2026).
+ if not public.can_access_trip(t) then raise exception 'linked account not granted';end if;
  select id into link_id from public.participant_access_links where token_hash=encode(extensions.digest(token,'sha256'),'hex');
  perform set_config('request.jwt.claim.sub',own::text,true);
  perform public.review_participant_access_link(link_id,true);

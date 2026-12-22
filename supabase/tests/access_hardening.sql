@@ -21,7 +21,7 @@ begin
  insert into public.group_members(id,group_id,display_name,created_by) values(m_member,g,'Membro',owner_id),(m_other,g,'Outra pessoa',owner_id);
  insert into public.member_profile_links(member_id,profile_id,status,linked_at) values(m_member,member,'active',now());
  insert into public.trip_participants(id,trip_id,member_id) values(p_member,t,m_member),(p_other,t,m_other),(p_member2,t2,m_member);
- insert into public.trip_access(trip_id,profile_id,role,granted_by) values(t,coadmin,'organizer',owner_id),(t,member,'participant',owner_id);
+ insert into public.trip_access(trip_id,profile_id,role,granted_by) values(t,coadmin,'organizer',owner_id),(t,member,'participant',owner_id) on conflict do nothing;
 
  -- 1. Coadministrador não altera trip_access diretamente.
  perform set_config('request.jwt.claim.sub',coadmin::text,true);
