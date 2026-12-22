@@ -37,7 +37,7 @@ begin
  if jsonb_array_length(result->'items')<>2 then raise exception 'items missing'; end if;
  if public.get_potluck_by_link(repeat('0',64))->>'status'<>'invalid' or public.get_potluck_by_link('x')->>'status'<>'invalid' then raise exception 'invalid token accepted'; end if;
 
- -- Vó Lia (participante) escolhe dois itens de uma vez; nome novo também pode escolher.
+ -- Vó Lia (participante) escolhe dois itens de uma vez; nome novo também pode escolher e já entra no evento.
  result:=public.claim_potluck_by_link(token,'p-lia',null,jsonb_build_array(jsonb_build_object('item_id',pudim,'quantity',1),jsonb_build_object('item_id',farofa,'quantity',1)),device_a);
  perform set_config('role','none',true);
  if (select count(*) from public.event_potluck_claims where label='Vó Lia' and created_via='link' and participant_ref='p-lia')<>2 then raise exception 'participant claims missing'; end if;
@@ -45,7 +45,7 @@ begin
  perform set_config('role','anon',true);
  result:=public.claim_potluck_by_link(token,'','  Tio   Beto ',jsonb_build_array(jsonb_build_object('item_id',pudim,'quantity',1)),device_b);
  perform set_config('role','none',true);
- if not exists(select 1 from public.event_potluck_claims where label='Tio Beto' and participant_ref is null) then raise exception 'new name claim missing'; end if;
+ if not exists(select 1 from public.event_potluck_claims where label='Tio Beto' and participant_ref is not null) then raise exception 'new name claim missing'; end if;
  -- Escolher de novo atualiza em vez de duplicar; passar do total é recusado.
  perform set_config('role','anon',true);
  perform public.claim_potluck_by_link(token,'p-lia',null,jsonb_build_array(jsonb_build_object('item_id',pudim,'quantity',1)),device_a);

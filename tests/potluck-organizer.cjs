@@ -27,8 +27,16 @@ const reopen=async()=>{run(`document.querySelector('#app').innerHTML='<header cl
   await reopen();
   const calls=name=>w.calls.filter(c=>c.name===name);
 
-  // Escolha pelo link sem participante: aparece "Ainda não está no rateio" com "Incluir no evento".
-  assert(doc.querySelector('[data-potluck-include="Beto"]'));assert(doc.querySelector('.potluck-not-in-event'));
+  // Escolha pelo link ainda sem participante (legado): "Incluir no evento" continua disponível.
+  assert(doc.querySelector('[data-potluck-include="Beto"]'));assert(!doc.querySelector('.potluck-not-in-event'));
+  // Lista minimizável: some o corpo, fica o cabeçalho, e lembra a escolha.
+  doc.querySelector('[data-potluck-collapse]').click();await tick();
+  assert(doc.querySelector('[data-potluck-body]').hidden,'minimizar esconde a lista');
+  assert.equal(doc.querySelector('[data-potluck-collapse]').textContent,'Expandir lista');
+  await reopen();
+  assert(doc.querySelector('[data-potluck-body]').hidden,'minimizado persiste ao recarregar a seção');
+  doc.querySelector('[data-potluck-collapse]').click();await tick();
+  assert(!doc.querySelector('[data-potluck-body]').hidden,'expandir mostra a lista');
   assert(doc.querySelector('#event-potluck').textContent.includes('Escolhido pelo link do WhatsApp'));
 
   // Anotar para participante: vários itens de uma vez.
