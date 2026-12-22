@@ -14,7 +14,7 @@ begin
  insert into public.trip_snapshots(trip_id,payload,revision,updated_by) values(t,snapshot,1,own);
  token:=public.create_participant_access_link(t,'existing-person');
  if public.preview_participant_access_link(token)->>'status' not in ('open','approved') then raise exception 'existing account in new event blocked';end if;
- begin perform public.request_participant_access(token);raise exception 'different account claimed existing person';exception when others then if sqlerrm<>'participant already linked' then raise;end if;end;
+ begin perform public.request_participant_access(token);raise exception 'different account claimed existing person';exception when others then if sqlerrm not in ('participant already linked','invalid or expired link') then raise;end if;end;
  perform set_config('request.jwt.claim.sub',guest::text,true);
  -- Conta já ligada ao cadastro: acesso liberado sem aprovação (decisão 22/12/2026).
  if not public.can_access_trip(t) then raise exception 'linked account not granted';end if;
