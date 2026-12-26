@@ -36,8 +36,8 @@ function listaSavedGuest(){if(listaGuest)return {token:listaGuestToken,name:list
 function listaGuestUrl(token){return `${location.origin}/lista?g=${token}`}
 function listaGuestMarkup(){
   const saved=listaSavedGuest();if(!saved)return '';
-  const url=listaGuestUrl(saved.token),text=`Meu link da lista “${lista.data?.name||'do evento'}” no Juntô, para ver ou trocar o que eu vou levar: ${url}`;
-  return `<section class="lista-card"><h2>Seu link pessoal</h2><p>Guarde este link: com ele você vê ou troca o que vai levar, de qualquer celular.</p><a class="lista-primary lista-whatsapp" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">Mandar para mim no WhatsApp</a><button type="button" class="lista-link-button" data-copy-link="${listaEsc(url)}">Copiar link</button></section>`;
+  const url=listaGuestUrl(saved.token);
+  return `<section class="lista-card"><h2>Seu link pessoal</h2><p>Guarde este link: com ele você vê ou troca o que vai levar, de qualquer celular.</p><p><b>Não compartilhe:</b> quem abrir este link entra como você e pode trocar suas escolhas. Para chamar outra pessoa, envie o link do grupo que o organizador compartilhou.</p><button type="button" class="lista-link-button" data-copy-link="${listaEsc(url)}">Copiar meu link pessoal</button></section>`;
 }
 function listaJoinMarkup(){
   const saved=listaSavedGuest();if(!saved)return '';
@@ -176,6 +176,13 @@ function listaRender(){
     if(!listaPerson())input.focus();
     return;
   }
+  if(listaGuest&&!lista.identity){
+    const who=listaEsc(data.guest?.name||'');
+    root.innerHTML=head+error+(lista.notMe
+      ?`<section class="lista-card"><h2>Este link é de ${who}</h2><p>Não escolha por aqui, senão fica no nome de ${who}. Para escolher o que você vai levar, use o link do grupo que o organizador enviou, ou peça esse link para ele.</p><button type="button" class="lista-secondary" data-identity-back>Voltar</button></section>`
+      :`<section class="lista-card"><h2>Este é o link pessoal de ${who}</h2><p>Quem abre este link vê e troca o que <b>${who}</b> vai levar. Você é ${who}?</p><button type="button" class="lista-primary" data-identity-yes>Sou eu, ${who}</button><button type="button" class="lista-secondary" data-identity-no>Não sou eu</button></section>`);
+    return;
+  }
   const saved=listaSavedGuest();
   const intro=listaGuest?`<p class="lista-hello">Olá, <b>${listaEsc(data.guest?.name||'')}</b>! Aqui você vê, troca ou desiste do que vai levar.</p>`
     :saved?`<a class="lista-banner" href="${listaEsc(listaGuestUrl(saved.token))}">Ver ou trocar o que eu (${listaEsc(saved.name)}) vou levar →</a>`:'';
@@ -209,6 +216,9 @@ async function listaSubmit(ref,name){
 document.addEventListener('click',async event=>{
   const target=event.target.closest('button');if(!target)return;
   if(target.matches('[data-reload]'))return listaLoad();
+  if(target.matches('[data-identity-yes]')){lista.identity=true;try{sessionStorage.setItem('junto_lista_identity:'+listaGuestToken.slice(0,16),'1')}catch{}return listaRender()}
+  if(target.matches('[data-identity-no]')){lista.notMe=true;return listaRender()}
+  if(target.matches('[data-identity-back]')){lista.notMe=false;return listaRender()}
   if(target.matches('[data-tab]')){lista.tab=target.dataset.tab;lista.menu='';listaRender();return document.querySelector('[data-menu="cat"]')?.focus()}
   if(target.matches('[data-who]')){lista.who=target.dataset.who;lista.menu='';listaRender();return document.querySelector('[data-menu="who"]')?.focus()}
   if(target.matches('[data-menu]')){lista.menu=lista.menu===target.dataset.menu?'':target.dataset.menu;listaRender();return document.querySelector(lista.menu?'.lista-menu .active':`[data-menu="${target.dataset.menu}"]`)?.focus()}
@@ -241,4 +251,5 @@ document.addEventListener('change',event=>{
   lista.selected.set(item.id,Math.min(item.remaining,Math.max(1,Number.isFinite(value)?value:1)));listaRender();
 });
 
+try{lista.identity=listaGuest&&sessionStorage.getItem('junto_lista_identity:'+listaGuestToken.slice(0,16))==='1'}catch{lista.identity=false}
 listaLoad();
