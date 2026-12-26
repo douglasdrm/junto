@@ -14,7 +14,7 @@ const pick=(name,value)=>{const el=$(`#person-form [name=${name}][value=${value}
   run(`window.synced=[];syncTripSnapshotById=async id=>{window.synced.push(id);return true};
     db.groups=[{id:'g1',name:'Família'}];db.activeGroupId='g1';
     db.members=[{id:'m-luan',groupId:'g1',name:'Luan',nickname:'Lu',phone:'21999990000',birthDate:'2022-02-17',active:true,lodgingPreferences:{sameRoomWith:[],bed:'casal',suite:true,accessibility:''}},{id:'m-ana',groupId:'g1',name:'Ana',active:true}];
-    db.trips=[{id:'t-natal',name:'Natal 2026',groupId:'g1',eventType:'event',eventDate:'2026-12-24',ageRules:defaultAgeRules()},{id:'t-old',name:'Páscoa 2020',groupId:'g1',eventType:'event',eventDate:'2020-04-12',ageRules:defaultAgeRules()},{id:'t-trip',name:'Serra',groupId:'g1',start:'2027-01-10',end:'2027-01-15',ageRules:defaultAgeRules()}];
+    db.trips=[{id:'t-natal',name:'Natal 2027',groupId:'g1',eventType:'event',eventDate:'2027-12-24',ageRules:defaultAgeRules()},{id:'t-old',name:'Páscoa 2020',groupId:'g1',eventType:'event',eventDate:'2020-04-12',ageRules:defaultAgeRules()},{id:'t-trip',name:'Serra',groupId:'g1',start:'2027-01-10',end:'2027-01-15',ageRules:defaultAgeRules()}];
     db.people=[{id:'p-natal',trip:'t-natal',memberId:'m-luan',name:'Luan',birthDate:'2022-02-17',participantType:'child',share:0,contributes:false,useAgeRule:false,weightOverride:true},
       {id:'p-ana',trip:'t-natal',memberId:'m-ana',name:'Ana',participantType:'adult',share:1,contributes:true,useAgeRule:false,weightOverride:true},
       {id:'p-old',trip:'t-old',memberId:'m-luan',name:'Luan',birthDate:'2022-02-17',participantType:'child',share:0,contributes:true},
@@ -25,8 +25,8 @@ const pick=(name,value)=>{const el=$(`#person-form [name=${name}][value=${value}
   // No evento: mesmo formulário, com "Neste evento"; extras recolhidos.
   run(`personModal(db.people.find(p=>p.id==='p-natal'))`);
   assert.equal($('#modal-title').textContent,'Editar pessoa');
-  assert($('#person-form .person-form-event').textContent.includes('Natal 2026'));
-  assert.equal($('[data-person-age]').textContent,'Criança · 4 anos no evento');
+  assert($('#person-form .person-form-event').textContent.includes('Natal 2027'));
+  assert.equal($('[data-person-age]').textContent,'Criança · 5 anos no evento');
   assert($('[data-person-kind]').hidden,'com data, não pergunta adulto/criança');
   ['quota','more','room','links'].forEach(key=>assert.equal($(`[data-person-section=${key}]`).open,false,`${key} recolhido`));
   assert($('[data-person-section=room] summary').textContent.includes('2 preferências'));
@@ -49,7 +49,7 @@ const pick=(name,value)=>{const el=$(`#person-form [name=${name}][value=${value}
   // Adulto pela data; não pagante zera a cota.
   run(`personModal(db.people.find(p=>p.id==='p-ana'))`);
   assert(!$('[data-person-kind]').hidden,'sem data: escolhe');
-  set('#person-form [name=personBirthDate]','1990-05-01');assert.equal($('[data-person-age]').textContent,'Adulto · 36 anos no evento');
+  set('#person-form [name=personBirthDate]','1990-05-01');assert.equal($('[data-person-age]').textContent,'Adulto · 37 anos no evento');
   pick('personPays','no');$('#person-form > .actions .primary').click();await tick();
   const ana=get(`db.people.find(p=>p.id==='p-ana')`);assert.equal(ana.contributes,false);assert.equal(ana.share,0);assert.equal(ana.participantType,'adult');
 
@@ -58,7 +58,7 @@ const pick=(name,value)=>{const el=$(`#person-form [name=${name}][value=${value}
   assert.equal($('#modal-title').textContent,'Editar pessoa');assert(!$('#person-form .person-form-event'));
   assert($('#modal-subtitle').textContent.includes('eventos em aberto'));
   const trips=[...doc.querySelectorAll('.person-sync-trips li')].map(li=>li.textContent.replace(/\s+/g,' ').trim());
-  assert(trips.some(t=>t.startsWith('Páscoa 2020 · encerrado')));assert(trips.some(t=>t.startsWith('Natal 2026')));
+  assert(trips.some(t=>t.startsWith('Páscoa 2020 · encerrado')));assert(trips.some(t=>t.startsWith('Natal 2027')));
   set('#person-form [name=personName]','Luan S.');$('#person-form > .actions .primary').click();await tick();
   assert.equal(get(`db.people.find(p=>p.id==='p-natal').name`),'Luan S.');assert.equal(get(`db.people.find(p=>p.id==='p-trip').name`),'Luan S.');
   assert.equal(get(`db.people.find(p=>p.id==='p-old').name`),'Luan');

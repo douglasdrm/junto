@@ -91,7 +91,7 @@ function potluckShareText(data,link=''){
       lines.push(left>0?`🔸 ${i.name} — falta ${left.toLocaleString('pt-BR')} ${i.unit}${who?` (já: ${who})`:''}`:`✅ ${i.name} — ${who||'combinado'}`);
     });
   });
-  if(link)lines.push('','👉 Para escolher o que você vai levar, toque no link (não precisa de senha):',link);
+  if(link)lines.push('','👉 Para escolher o que você vai levar, toque no link e escolha com o seu nome (não precisa de senha):',link);
   else lines.push('','Responda aqui o que você vai levar 😊');
   return lines.join('\n');
 }
