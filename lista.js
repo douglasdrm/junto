@@ -130,12 +130,30 @@ function listaItemsMarkup(){
   return `<h1 class="lista-question">O que você vai levar?</h1><p class="lista-hint">Toque nos itens. Pode escolher mais de um.</p>
     ${filter}
     <div class="lista-items">${groups||'<p class="lista-notice">Nada por aqui.</p>'}</div>
+    ${lista.data.allow_extras!==false?'<button type="button" class="lista-secondary lista-extra-button" data-extra>Vou levar outra coisa</button>':''}
     <div class="lista-bar ${count?'show':''}"><button type="button" class="lista-primary" data-next ${count?'':'disabled'}>${count?`${listaGuest?'Confirmar':'Continuar'} · ${count} ${count===1?'item':'itens'}`:'Escolha um item'}</button></div>`;
+}
+
+function listaExtraMarkup(){
+  const categories=lista.data.categories||[];
+  return `<button type="button" class="lista-back" data-back>← Voltar para a lista</button>
+    <h1 class="lista-question">O que você vai levar?</h1>
+    <p class="lista-hint">Item fora da lista, sem precisar de login.</p>
+    <label class="lista-label" for="lista-extra-name">Item</label>
+    <input id="lista-extra-name" class="lista-input" maxlength="100" placeholder="Ex.: Pastel">
+    <label class="lista-label" for="lista-extra-category">Categoria</label>
+    <select id="lista-extra-category" class="lista-input">${categories.map(c=>`<option>${listaEsc(c)}</option>`).join('')}<option>Outros</option></select>
+    <label class="lista-label" for="lista-extra-quantity">Quantidade</label>
+    <input id="lista-extra-quantity" class="lista-input" type="number" inputmode="decimal" min="0.01" step="any" value="1">
+    <label class="lista-label" for="lista-extra-unit">Unidade</label>
+    <input id="lista-extra-unit" class="lista-input" maxlength="40" value="travessa" placeholder="travessa, un, garrafas…">
+    <button type="button" class="lista-primary" data-extra-next>${listaGuest?'Confirmar':'Continuar'}</button>`;
 }
 
 function listaNameMarkup(){
   const person=listaPerson();
-  const items=[...lista.selected].map(([id,q])=>{const item=listaItem(id);return item?`<li><b>${listaEsc(item.name)}</b> · ${listaNumber(q)} ${listaEsc(item.unit)}</li>`:''}).join('');
+  const items=lista.extra?`<li><b>${listaEsc(lista.extra.name)}</b> · ${listaNumber(lista.extra.quantity)} ${listaEsc(lista.extra.unit)}</li>`
+    :[...lista.selected].map(([id,q])=>{const item=listaItem(id);return item?`<li><b>${listaEsc(item.name)}</b> · ${listaNumber(q)} ${listaEsc(item.unit)}</li>`:''}).join('');
   return `<button type="button" class="lista-back" data-back>← Voltar para a lista</button>
     <h1 class="lista-question">Qual é o seu nome?</h1>
     <ul class="lista-summary">${items}</ul>
@@ -168,6 +186,11 @@ function listaRender(){
     root.innerHTML=head+`<section class="lista-done"><div class="lista-done-icon" aria-hidden="true">✓</div><h1>Pronto, ${listaEsc(lista.done.name)}!</h1><p>Anotamos que você vai levar. Você já está no evento e na divisão dos gastos:</p><ul class="lista-summary">${lista.done.items.map(i=>`<li><b>${listaEsc(i.name)}</b> · ${listaNumber(i.quantity)} ${listaEsc(i.unit)}</li>`).join('')}</ul>${listaGuestMarkup()}${listaJoinMarkup()}<button type="button" class="lista-secondary" data-again>Ver a lista</button></section>`;
     root.querySelector('h1')?.focus?.();return;
   }
+  if(lista.step==='extra'){
+    root.innerHTML=head+error+listaExtraMarkup();
+    root.querySelector('#lista-extra-name')?.focus();
+    return;
+  }
   if(lista.step==='name'){
     root.innerHTML=head+error+listaNameMarkup();
     const input=root.querySelector('#lista-name'),people=root.querySelector('[data-people]');
@@ -192,19 +215,26 @@ function listaRender(){
 async function listaSubmit(ref,name){
   if(lista.busy)return;lista.busy=true;lista.error='';
   const selections=[...lista.selected].map(([item_id,quantity])=>({item_id,quantity}));
-  const chosen=selections.map(s=>({...listaItem(s.item_id),quantity:s.quantity}));
+  const chosen=lista.extra?[lista.extra]:selections.map(s=>({...listaItem(s.item_id),quantity:s.quantity}));
   document.querySelectorAll('[data-person-ref]').forEach(button=>button.disabled=true);
   try{
-    if(listaGuest)lista.data=await listaRpc('claim_potluck_by_guest',{guest_token:listaGuestToken,selections});
+    if(listaGuest)lista.data=lista.extra
+      ?await listaRpc('add_potluck_extra_by_guest',{guest_token:listaGuestToken,item:lista.extra})
+      :await listaRpc('claim_potluck_by_guest',{guest_token:listaGuestToken,selections});
     else{
-      lista.data=await listaRpc('claim_potluck_by_link',{raw_token:listaToken,person_ref:ref||'',person_name:ref?null:name,selections,device_key:listaDevice()});
+      lista.data=lista.extra
+        ?await listaRpc('add_potluck_extra_by_link',{raw_token:listaToken,person_ref:ref||'',person_name:ref?null:name,item:lista.extra,device_key:listaDevice()})
+        :await listaRpc('claim_potluck_by_link',{raw_token:listaToken,person_ref:ref||'',person_name:ref?null:name,selections,device_key:listaDevice()});
       listaStore.set(listaPersonKey(),{ref:ref||'',name});
       if(lista.data?.guest_token)listaStore.set(listaGuestKey(),{token:lista.data.guest_token,name:lista.data.guest_name||name});
     }
-    lista.done={name,items:chosen};lista.selected.clear();lista.step='items';
+    lista.done={name,items:chosen};lista.selected.clear();lista.extra=null;lista.step='items';
   }catch(error){
     const message=String(error.message||'');
     lista.error=message.startsWith('not enough remaining')?`Alguém escolheu ${message.split(': ')[1]||'um desses itens'} agora há pouco. Confira o que ainda falta.`
+      :message==='only listed items'?'O organizador bloqueou itens fora da lista.'
+      :message==='invalid item'?'Digite o item com pelo menos 2 letras.'
+      :message==='invalid quantity'?'Confira a quantidade.'
       :message==='invalid name'?'Digite seu nome com pelo menos 2 letras.'
       :message==='too many requests'?'Muitas escolhas agora. Espere um minuto e tente de novo.'
       :'Não foi possível salvar. Confira a internet e tente de novo.';
@@ -233,7 +263,18 @@ document.addEventListener('click',async event=>{
   }
   if(target.matches('[data-next]')){if(!lista.selected.size)return;if(listaGuest)return listaSubmit('',lista.data?.guest?.name||'');lista.step='name';lista.error='';listaRender();scrollTo(0,0);return}
   if(target.matches('[data-copy-link]')){try{await navigator.clipboard.writeText(target.dataset.copyLink);target.textContent='Link copiado ✓'}catch{prompt('Copie o link:',target.dataset.copyLink)}return}
-  if(target.matches('[data-back]')){lista.step='items';lista.error='';return listaRender()}
+  if(target.matches('[data-extra]')){lista.step='extra';lista.error='';listaRender();scrollTo(0,0);return}
+  if(target.matches('[data-extra-next]')){
+    const name=document.querySelector('#lista-extra-name').value.trim().replace(/\s+/g,' ');
+    const quantity=Number(String(document.querySelector('#lista-extra-quantity').value).replace(',','.'));
+    if(name.length<2){lista.error='Digite o item com pelo menos 2 letras.';return listaRender()}
+    if(!Number.isFinite(quantity)||quantity<=0){lista.error='Confira a quantidade.';return listaRender()}
+    lista.extra={name,category:document.querySelector('#lista-extra-category').value,quantity,unit:document.querySelector('#lista-extra-unit').value.trim()||'un'};
+    lista.error='';
+    if(listaGuest)return listaSubmit('',lista.data?.guest?.name||'');
+    lista.step='name';listaRender();scrollTo(0,0);return;
+  }
+  if(target.matches('[data-back]')){lista.step='items';lista.extra=null;lista.error='';return listaRender()}
   if(target.matches('[data-person-ref]'))return listaSubmit(target.dataset.personRef,target.dataset.personName);
   if(target.matches('[data-again]')){lista.done=null;return listaRender()}
   if(target.matches('[data-unclaim]')){
