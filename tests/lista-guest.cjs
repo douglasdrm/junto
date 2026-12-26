@@ -32,8 +32,8 @@ const tick=()=>new Promise(r=>setTimeout(r,20));
     doc.querySelector('.lista-person.new').click();await tick();
     const done=doc.querySelector('.lista-done');
     assert(done.textContent.includes('Seu link pessoal'));
-    const whatsapp=done.querySelector('.lista-whatsapp').href;
-    assert(decodeURIComponent(whatsapp).includes(`https://junto.test/lista?g=${GUEST}`),'link pessoal no texto do WhatsApp');
+    assert(done.textContent.includes('Não compartilhe'),'aviso para não compartilhar o link pessoal');
+    assert(!done.querySelector('.lista-whatsapp'),'sem botão de enviar o link pessoal para outros');
     assert.equal(done.querySelector('.lista-card.join a').getAttribute('href'),`/?participar=${GUEST}`);
     assert.equal(JSON.parse(w.localStorage.getItem('junto_lista_guest:'+LIST.slice(0,16))).token,GUEST);
     doc.querySelector('[data-again]').click();
@@ -42,6 +42,12 @@ const tick=()=>new Promise(r=>setTimeout(r,20));
 
     // 2) Link pessoal: sem passo de nome, troca e desiste; convite para participar.
     ctx=page(`?g=${GUEST}`);({doc,server,w}=ctx);await tick();
+    assert(doc.body.textContent.includes('Este é o link pessoal de Beto'),'portão de identidade no link pessoal');
+    doc.querySelector('[data-identity-no]').click();await tick();
+    assert(doc.body.textContent.includes('Não escolha por aqui'),'quem não é a pessoa é barrado');
+    assert(!doc.querySelector('[data-toggle]'),'sem itens para escolher no nome de outro');
+    doc.querySelector('[data-identity-back]').click();await tick();
+    doc.querySelector('[data-identity-yes]').click();await tick();
     assert(doc.querySelector('.lista-hello').textContent.includes('Olá, Beto!'));
     assert(doc.querySelector('.lista-mine').textContent.includes('Pudim'));
     assert.equal(doc.querySelector('.lista-card.join a').getAttribute('href'),`/?participar=${GUEST}`);
