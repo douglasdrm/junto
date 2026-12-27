@@ -9,11 +9,13 @@ function page(query,storage={}){
     {id:'pudim',name:'Pudim',category:'Sobremesas',quantity:3,unit:'un',note:'',can_choose:true,remaining:2,claims:[{id:'c-beto',label:'Beto',quantity:1,mine:query.startsWith('?g=')}]},
     {id:'farofa',name:'Farofa',category:'Acompanhamentos',quantity:1,unit:'travessa',note:'',can_choose:true,remaining:1,claims:[]}];
   const server={calls:[],guest:{name:'Beto',join_status:'none',in_event:false,member:false},items:items()};
-  const view=extra=>({status:'open',name:'Natal 2026',date:'2026-12-24',people:[{ref:'p-lia',name:'Vó Lia'}],items:JSON.parse(JSON.stringify(server.items)),...extra});
+  const view=extra=>({status:'open',allow_extras:true,categories:['Sobremesas','Salgados e petiscos'],name:'Natal 2026',date:'2026-12-24',people:[{ref:'p-lia',name:'Vó Lia'}],items:JSON.parse(JSON.stringify(server.items)),...extra});
   const dom=new JSDOM(html,{url:`https://junto.test/lista${query}`,runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:vc,beforeParse(w){
     w.scrollTo=()=>{};w.confirm=()=>true;Object.entries(storage).forEach(([k,v])=>w.localStorage.setItem(k,v));
     w.fetch=async(url,options)=>{const name=url.split('/rpc/')[1],args=JSON.parse(options.body);server.calls.push({name,args});
       if(name==='claim_potluck_by_link'){server.items[1].claims.push({id:'c-new',label:args.person_name,quantity:1,mine:true});server.items[1].remaining=0;return {ok:true,json:async()=>view({guest_token:GUEST,guest_name:args.person_name})}}
+      if(name==='add_potluck_extra_by_link'){server.items.push({id:'extra1',name:args.item.name,category:args.item.category,quantity:args.item.quantity,unit:args.item.unit,note:'',can_choose:true,remaining:0,claims:[{id:'c-x',label:args.person_name,quantity:args.item.quantity,mine:true}]});return {ok:true,json:async()=>view({guest_token:GUEST,guest_name:args.person_name})}}
+      if(name==='add_potluck_extra_by_guest'){server.items.push({id:'extra2',name:args.item.name,category:args.item.category,quantity:args.item.quantity,unit:args.item.unit,note:'',can_choose:true,remaining:0,claims:[{id:'c-y',label:'Beto',quantity:args.item.quantity,mine:true}]})}
       if(name==='claim_potluck_by_guest'){server.items[1].claims.push({id:'c-g',label:'Beto',quantity:1,mine:true});server.items[1].remaining=0}
       if(name==='unclaim_potluck_by_guest'){server.items[0].claims=server.items[0].claims.filter(c=>c.id!==args.claim_id);server.items[0].remaining=3}
       if(name==='get_potluck_by_guest'&&args.guest_token!==GUEST)return {ok:true,json:async()=>({status:'invalid'})};
@@ -38,6 +40,18 @@ const tick=()=>new Promise(r=>setTimeout(r,20));
     assert.equal(JSON.parse(w.localStorage.getItem('junto_lista_guest:'+LIST.slice(0,16))).token,GUEST);
     doc.querySelector('[data-again]').click();
     assert(doc.querySelector('.lista-banner').getAttribute('href').endsWith(`?g=${GUEST}`),'atalho para o link pessoal na lista do grupo');
+    assert.deepEqual(ctx.errors,[]);w.close();
+
+    // 1b) Item fora da lista pelo link do grupo, sem login.
+    ctx=page(`?t=${LIST}`);({doc,server,w}=ctx);await tick();
+    doc.querySelector('[data-extra]').click();await tick();
+    doc.querySelector('#lista-extra-name').value='Pastel';
+    doc.querySelector('[data-extra-next]').click();await tick();
+    const extraName=doc.querySelector('#lista-name');extraName.value='Samantha';extraName.dispatchEvent(new w.Event('input'));
+    doc.querySelector('.lista-person.new').click();await tick();
+    const extraCall=server.calls.find(c=>c.name==='add_potluck_extra_by_link');
+    assert(extraCall&&extraCall.args.item.name==='Pastel'&&extraCall.args.person_name==='Samantha','extra pelo link com nome');
+    assert(doc.querySelector('.lista-done').textContent.includes('Pastel'));
     assert.deepEqual(ctx.errors,[]);w.close();
 
     // 2) Link pessoal: sem passo de nome, troca e desiste; convite para participar.

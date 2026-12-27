@@ -83,3 +83,6 @@ button:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
 .lista-done .lista-secondary{margin-top:8px}
 .lista-hello{margin:4px 0 12px;font-size:19px}
 .lista-banner{display:block;margin:4px 0 14px;padding:14px 18px;border-radius:16px;background:#eef2ff;border:2px solid #c9d4fb;color:var(--primary);font-weight:700;text-decoration:none}
+
+.lista-extra-button{margin-top:12px}
+.lista-primary{margin-top:12px}
