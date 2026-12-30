@@ -30,7 +30,7 @@ function patchAdminFinancialOverview(summary){
   app.querySelectorAll('.finance-statement>div').forEach(row=>{const line=lines[row.querySelector('span')?.textContent?.trim()];const value=row.querySelector('strong');if(line&&value)value.textContent=line[0]+cash(line[1])});
  }
  if(db.simplePage==='inicio'&&trip().contributionPlan?.mode!=='cost_split'){
-  const values={'Previsão final':summary.budget_cents,'Saldo inicial':summary.opening_balance_cents,'Contribuído':summary.collected_cents,'Rendimentos':summary.yield_cents,'Disponível':summary.available_cents};
+  const values={Disponível:summary.available_cents,'Falta arrecadar':summary.remaining_cents};
   app.querySelectorAll('.simple-metrics .metric-card').forEach(card=>{const label=card.querySelector('.metric-label')?.textContent?.trim();if(Object.hasOwn(values,label)){const value=card.querySelector('.metric');if(value)value.textContent=cash(values[label])}});
   const progress=app.querySelector('.cash-progress');if(progress){const pending=progress.querySelector('.section-head > strong');if(pending)pending.textContent=`${cash(summary.remaining_cents)} faltando`;const target=summary.participant_target_cents??summary.contribution_target_cents,covered=summary.covered_contributions_cents??Math.max(0,target-summary.remaining_cents),pct=target>0?Math.min(100,Math.round(covered/target*100)):0;const note=progress.querySelector('.section-head p');if(note)note.textContent=`${pct}% das contribuições dos participantes quitadas`;const bar=progress.querySelector('.progress > span');if(bar)bar.style.width=pct+'%';let equation=progress.querySelector('.shared-finance-equation');if(equation)equation.remove();progress.insertAdjacentHTML('beforeend',financialEquation(summary));}
  }
