@@ -107,3 +107,12 @@ body.welcome-open{overflow:hidden}.welcome[hidden]{display:none}.welcome{positio
 .directory-cover-tools{display:flex;justify-content:flex-end;gap:6px}.directory-cover-tools button,.directory-cover-tools label{cursor:pointer;padding:6px 9px;border:1px solid #ffffff99;border-radius:8px;background:#11182755;color:#fff;font-size:11px;backdrop-filter:blur(6px)}.directory-cover-tools input{display:none}
 .directory-event-footer{display:flex;justify-content:flex-end}.directory-event-footer .button{flex:none;width:auto;min-height:32px;padding:7px 12px;font-size:11px;background:#ffffffeb;color:var(--color-navy);border:1px solid #ffffffbb}
 .directory-event-card:focus-visible{outline:3px solid var(--color-primary);outline-offset:3px}
+
+/* Gastos: para quem é cada lançamento */
+.expense-audience{min-width:0;margin:0;padding:0;border:0}.expense-audience legend{padding:0;font-weight:700}.expense-audience .choice-grid{margin-bottom:8px}
+.expense-audience-label.specific{color:var(--brand);font-weight:700}.expense-audience-label.missing{color:var(--attention);font-weight:700}
+.finance-forecast{margin-top:16px}.finance-forecast>summary{cursor:pointer;font-weight:700}
+.expense-list .expense-row{grid-template-columns:minmax(0,1fr) auto auto}.expense-list .expense-value{text-align:right}.expense-list .expense-title{flex-wrap:wrap}.expense-list .expense-title>strong{white-space:normal;overflow-wrap:anywhere}
+@media(max-width:620px){.expense-list .expense-row{grid-template-columns:minmax(0,1fr) auto}.expense-list .expense-main{grid-column:auto}.expense-list .expense-row-actions .button{flex:0 1 auto}}
+/* Formulários em janela não rolam de lado no celular */
+#modal-root .stack{grid-template-columns:minmax(0,1fr)}#modal-root .actions{flex-wrap:wrap}
