@@ -11,6 +11,7 @@ const html=markup('https://junto.example',access,{status:'available',name:'Natal
 assert(html.includes('og:image'));assert(html.includes('/api/invite-preview?invite=access%3A'+token+'&amp;image=1'));
 assert(html.includes('href="/?invite=access%3A'+token+'"'));assert(html.includes('src="/invite-redirect.js"'));assert(!html.includes('<script>'));assert(html.includes('&lt;script&gt;'));
 assert(!markup('https://junto.example',join,{status:'invalid',name:'SECRET',cover_image:png}).includes('SECRET'));
+const evento='11111111-2222-4333-8444-555555555555';assert(markup('https://junto.example',invitation({join:token,evento}),{status:'invalid'}).includes('href="/?join='+token+'&amp;evento='+evento+'"'));assert.equal(invitation({join:token,evento:'"><script>'}).evento,undefined);
 assert.equal(originFor({headers:{host:'novo-dominio.com.br'}}),'https://novo-dominio.com.br');
 assert.throws(()=>originFor({headers:{host:'evil.example/"<script>'}}));
 function response(){return {headers:{},statusCode:0,body:null,setHeader(k,v){this.headers[k]=v},status(n){this.statusCode=n;return this},send(b){this.body=b;return this},end(){return this}}}

@@ -19,9 +19,10 @@ shoppingItemModal=function(item={}){
 function marketPicked(batch){return (batch.items||[]).filter(item=>item.picked)}
 function marketBatchTotal(batch){return marketPicked(batch).reduce((total,item)=>total+Number(item.total_cents||0),0)}
 function marketBatchFailure(error){const message=error?.message||'';if(message.includes('draft changed'))return toast('A compra foi atualizada em outro aparelho. Atualize e confira os itens antes de salvar.','error');if(message.includes('invoice total differs'))return toast('O total da nota deve conferir com a soma dos itens. Ajuste os preços antes de finalizar.','error');if(message.includes('select items'))return toast('Marque os itens do carrinho e informe os preços antes de finalizar.','error');if(message.includes('already finalized')||message.includes('already reviewed'))return toast('Essa compra já foi finalizada ou conferida. Atualize a lista.','error');purchaseFailure(error)}
-function marketQuantityLabel(quantity,unit=''){
+function marketQuantityLabel(quantity,unit=''){return esc(marketQuantityText(quantity,unit))}
+function marketQuantityText(quantity,unit=''){
  const amount=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(Number(quantity)||0),label=String(unit).trim().replace(/(\d)(?=[a-zA-Z])/g,'$1 ');
- return esc(label?`${amount}${/^\d/.test(label)?' × ':' '}${label}`:`${amount} ${Number(quantity)===1?'unidade':'unidades'}`);
+ return label?`${amount}${/^\d/.test(label)?' × ':' '}${label}`:`${amount} ${Number(quantity)===1?'unidade':'unidades'}`;
 }
 function marketBatchList(batch){return `<ul class="market-batch-summary">${marketPicked(batch).map(item=>`<li><span>${esc(item.name)} <small>${marketQuantityLabel(item.quantity,item.unit)}</small></span><b>${cash(item.total_cents)}</b></li>`).join('')}</ul>`}
 function marketCartMarkup(batch,data){
