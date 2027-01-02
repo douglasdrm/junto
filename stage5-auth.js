@@ -48,7 +48,7 @@ function tripBundleFor(localTripId,state=db){
   const current=(state.trips||[]).find(item=>item.id===localTripId);if(!current)return null;const groupId=current.groupId||state.activeGroupId,group=(state.groups||[]).find(item=>item.id===groupId)||{id:groupId,name:'Grupo do planejamento',description:''},payload={schemaVersion:1,exportedAt:new Date().toISOString(),trip:cloneOnline(current),group:cloneOnline(group)};
   tripScopedKeys.forEach(key=>payload[key]=cloneOnline((state[key]||[]).filter(item=>item.trip===current.id)));
   groupScopedKeys.forEach(key=>payload[key]=cloneOnline((state[key]||[]).filter(item=>item.groupId===groupId)));
-  payload.shoppingYear=state.shoppingYear||null;return payload;
+  payload.shoppingYear=payload.shoppingItems.length?tripListYear(current.id,state):null;return payload;
 }
 function tripBundle(){return tripBundleFor(db.active)}
 let creatingOnlinePlanning=false;
@@ -174,10 +174,12 @@ function mergeOnlineBundle(payload,remoteTripId,revision,openOverview=false){
   tripScopedKeys.forEach(key=>{const records=[...new Map((payload[key]||[]).map(item=>[item.id,item])).values()];db[key]=(db[key]||[]).filter(item=>item.trip!==localTripId);db[key].push(...records)});
   groupScopedKeys.forEach(key=>{const records=[...new Map((payload[key]||[]).map(item=>[item.id,item])).values()];db[key]=(db[key]||[]).filter(item=>item.groupId!==groupId);db[key].push(...records)});
   if(openOverview){db.simplePage='inicio';db.legacyPage='';db.page='inicio'}
-  if(payload.shoppingYear)db.shoppingYear=payload.shoppingYear;db.active=localTripId;db.activeGroupId=groupId;const mergedLink={tripId:remoteTripId,revision:Number(revision)||1};onlineLinks()[localTripId]=mergedLink;saveLocal();render();updateAccountButton();
+  db.active=localTripId;db.activeGroupId=groupId;const mergedLink={tripId:remoteTripId,revision:Number(revision)||1};onlineLinks()[localTripId]=mergedLink;saveLocal();render();updateAccountButton();
   // Marca o conteúdo recém-baixado como sincronizado para o próximo save()
   // não reenviar o bundle inteiro sem mudança. Se algo mudar antes do hash
   // terminar, o hash não bate e o sync acontece normalmente.
+  // O ano da lista decide o que os participantes veem: se o salvo estiver errado, corrige no servidor.
+  if((Number(payload.shoppingYear)||0)!==(tripBundleFor(localTripId).shoppingYear||0)){scheduleOnlineSync();return}
   void bundleHash(tripBundleFor(localTripId)).then(hash=>{if(onlineLinks()[localTripId]===mergedLink&&hash){mergedLink.syncedHash=hash;saveLocal()}});
 }
 async function loadOnlineTrip(remoteTripId){
@@ -275,8 +277,8 @@ async function createGeneralInvite(){
   const confirmation=await juntoOnline.client.from('trip_join_links').select('id').eq('trip_id',link.tripId).eq('token_hash',hash).eq('active',true).maybeSingle();
   if(confirmation.error||!confirmation.data)return showOnlineFailure('O convite não foi confirmado no servidor',confirmation.error||{message:'Convite não encontrado após a criação.'},'Nenhum link será compartilhado. Tente gerar novamente.');
   if(activeOnlineLink()?.tripId!==link.tripId)return;
-  const inviteUrl=`${location.origin}/convite?join=${encodeURIComponent(data)}`,message=encodeURIComponent(`Você foi convidado para participar d${terms.article} ${terms.kind} “${trip().name}” no Juntô: ${inviteUrl}`);
-  modal('Convite geral',`Este link pode ser usado por várias pessoas para entrar n${terms.article} ${terms.kind}.`,`<div class="stack"><div class="notice info">Cada pessoa informa o próprio nome; telefone é opcional.</div><label class="field"><span>Link do convite</span><input id="participantInviteUrl" value="${esc(inviteUrl)}" readonly></label><div class="actions"><button type="button" class="button primary" data-copy-participant-invite>Copiar link</button><a class="button secondary" href="https://wa.me/?text=${message}" target="_blank" rel="noopener">Enviar no WhatsApp</a></div></div>`);
+  const inviteUrl=`${location.origin}/convite?join=${encodeURIComponent(data)}&evento=${encodeURIComponent(link.tripId)}`,message=encodeURIComponent(`Veja ${terms.article} ${terms.kind} “${trip().name}” no Juntô: ${inviteUrl}`);
+  modal(`Link d${terms.article} ${terms.kind}`,`Um link só, para todo mundo.`,`<div class="stack"><div class="notice info">Quem já participa entra na conta e cai direto n${terms.article} ${terms.kind}. Quem ainda não participa vê o convite e confirma o nome.</div><label class="field"><span>Link</span><input id="participantInviteUrl" value="${esc(inviteUrl)}" readonly></label><div class="actions"><button type="button" class="button primary" data-copy-participant-invite>Copiar link</button><a class="button secondary" href="https://wa.me/?text=${message}" target="_blank" rel="noopener">Enviar no WhatsApp</a></div></div>`);
 }
 function joinTripModal(){modal('Entrar no planejamento','Informe como você aparecerá na lista de participantes.',`<form id="join-trip"><div class="stack">${field('joinName','Seu nome','text',juntoOnline.profile?.display_name||'','required minlength="2" maxlength="100" autocomplete="name"')}${field('joinPhone','Telefone (opcional)','tel',juntoOnline.profile?.phone||'','maxlength="30" autocomplete="tel"')}<button type="button" class="button primary" data-confirm-join>Confirmar participação</button></div></form>`)}
 async function acceptPendingJoin(name,phone){const token=pendingJoin();if(!token)return false;if(name.length<2)return toast('Informe seu nome.','error');const button=document.querySelector('[data-confirm-join]');if(button){button.disabled=true;button.textContent='Confirmando…'}try{const {data,error}=await juntoOnline.client.rpc('accept_trip_join_link',{raw_token:token,display_name:name,phone:phone||null});if(error){if(error.message?.includes('invalid join link')){localStorage.removeItem('junto_pending_join');return showOnlineFailure('Este convite não está disponível',{message:'O link não foi encontrado, foi desativado ou venceu.'},'Peça ao organizador um novo convite para este evento.')}return showOnlineFailure('Não foi possível entrar',error,'Confira os dados e tente novamente.')}await juntoOnline.client.from('profiles').update({display_name:name,phone:phone||null,updated_at:new Date().toISOString()}).eq('id',juntoOnline.user.id);localStorage.removeItem('junto_pending_join');history.replaceState({},'',location.pathname);await loadOnlineProfile();await showParticipantTrip(data.trip_id);toast('Participação confirmada. Seu nome já aparece para o administrador.');return true}catch(error){showOnlineFailure('Não foi possível entrar',error,'Confira sua conexão e tente novamente.');return false}finally{if(button?.isConnected){button.disabled=false;button.textContent='Confirmar participação'}}}

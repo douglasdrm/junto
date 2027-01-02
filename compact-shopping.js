@@ -21,7 +21,13 @@ function decorateCompactShopping(){
 }
 const renderBeforeCompactShopping=render;render=function(...args){renderBeforeCompactShopping(...args);decorateCompactShopping()};
 const guestBeforeCompactShopping=renderGuestSharedSections;renderGuestSharedSections=function(data){compactGuestShopping=data.shared_details?.shopping||[];guestBeforeCompactShopping(data);decorateCompactShopping()};
-const purchaseBeforeCompactShopping=decoratePurchaseWorkspace;decoratePurchaseWorkspace=async function(...args){await purchaseBeforeCompactShopping(...args);decorateCompactShopping()};
+const purchaseBeforeCompactShopping=decoratePurchaseWorkspace;decoratePurchaseWorkspace=async function(...args){await purchaseBeforeCompactShopping(...args);decorateCompactShopping();decorateGuestPurchaseButtons()};
+// As duas consultas devolvem a mesma lista na mesma ordem; só a da compra traz o id do item.
+function decorateGuestPurchaseButtons(){
+ if(!juntoOnline.participantTripId||purchaseWorkspaceKey!==`${juntoOnline.user?.id}:${juntoOnline.participantTripId}`)return;
+ const items=purchaseWorkspace?.items||[];
+ document.querySelectorAll('#guest-shopping .compact-source-list tbody tr').forEach((row,index)=>{const item=items[index],cell=row.children[2];if(!cell||!item||item.purchased||item.name!==compactGuestShopping[index]?.name||cell.querySelector('[data-purchase-for-item]'))return;cell.innerHTML=`<button type="button" class="button primary small" data-purchase-for-item="${esc(item.id)}" aria-label="Comprei: ${esc(item.name)}">Comprei</button>`});
+}
 
 function decorateShoppingCategoryColumn(){
  if(juntoOnline.participantTripId)return;const canEdit=Boolean(juntoOnline.user&&activeOnlineLink()),sheet=document.querySelector('.market-sheet');if(!sheet)return;

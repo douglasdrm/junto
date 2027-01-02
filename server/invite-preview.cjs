@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path');
 const escapeHtml=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function invitation(query={}){
  const join=query.join,invite=query.invite;
- if(typeof join==='string'&&invite===undefined&&/^[a-f0-9]{64}$/.test(join))return {kind:'join',token:join,key:'join',value:join};
+ if(typeof join==='string'&&invite===undefined&&/^[a-f0-9]{64}$/.test(join))return {kind:'join',token:join,key:'join',value:join,...(typeof query.evento==='string'&&/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(query.evento)?{evento:query.evento}:{})};
  if(typeof invite!=='string'||join!==undefined)return null;
  if(/^access:[a-f0-9]{64}$/.test(invite))return {kind:'access',token:invite.slice(7),key:'invite',value:invite};
  if(/^[a-f0-9]{64}$/.test(invite))return {kind:'invite',token:invite,key:'invite',value:invite};
@@ -50,7 +50,7 @@ function originFor(req){
 function markup(origin,link,data){
  const available=data.status==='available',title=available?`${data.name} | Juntô`:'Convite | Juntô';
  const description=available?`Você recebeu um convite para ${data.kind==='viagem'?'a viagem':'o evento'} “${data.name}”. Abra no Juntô para continuar.`:'Abra o convite no Juntô para conferir sua disponibilidade.';
- const params=link?new URLSearchParams({[link.key]:link.value}).toString():'';
+ const params=link?new URLSearchParams({[link.key]:link.value,...(link.evento?{evento:link.evento}:{})}).toString():'';
  const target='/'+(params?'?'+params:''),url=origin+'/convite'+(params?'?'+params:'');
  const image=available?coverImage(data.cover_image):null;
  const imageUrl=image?.url||(image?.data?origin+'/api/invite-preview?'+params+'&image=1':origin+'/assets/brand/invite-default.png');

@@ -120,3 +120,7 @@ body.welcome-open{overflow:hidden}.welcome[hidden]{display:none}.welcome{positio
 .simple-metrics.overview-three{grid-template-columns:repeat(3,minmax(0,1fr))}@media(max-width:650px){.simple-metrics.overview-three{grid-template-columns:1fr}}
 .people-add{margin-bottom:16px}.people-add>summary{cursor:pointer;color:var(--brand);font-weight:700}.people-add[open]>summary{margin-bottom:16px}.people-add .card{box-shadow:none}
 .split.people-list{grid-template-columns:minmax(0,1fr)}
+/* Exportar lista de compras */
+.shopping-export-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}@media(max-width:520px){.shopping-export-actions{grid-template-columns:1fr}}
+.shopping-print{display:none}
+@media print{body.printing-shopping>*:not(.shopping-print){display:none!important}body.printing-shopping{background:#fff}body.printing-shopping .shopping-print{display:block;color:#000;font-size:12pt}.shopping-print h1{font-size:18pt;margin:0}.shopping-print h2{font-size:12pt;margin:14pt 0 4pt;break-after:avoid}.shopping-print ul{list-style:none;margin:0;padding:0}.shopping-print li{display:flex;justify-content:space-between;gap:12pt;padding:4pt 0;border-bottom:1px solid #ccc;break-inside:avoid}}
