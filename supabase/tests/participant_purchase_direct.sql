@@ -15,7 +15,8 @@ begin
  insert into public.trip_snapshots(trip_id,payload,revision,updated_by) values(t,jsonb_build_object('trip',jsonb_build_object('id',t),'shoppingYear',2027,'shoppingItems','[{"id":"a","year":2027,"name":"Arroz","quantity":1,"unitPriceCents":1000,"purchased":false},{"id":"b","year":2027,"name":"Gelo","quantity":1,"unitPriceCents":500,"purchased":false},{"id":"c","year":2027,"name":"Sal","quantity":1,"unitPriceCents":300,"purchased":false}]'::jsonb,'payments',payments,'expenses','[]'::jsonb),1,own);
 
  perform set_config('request.jwt.claim.sub',guest::text,true);
- before_summary:=public.get_participant_trip_view(t)->'summary';
+ before_summary:=public.compute_trip_financials((select payload from public.trip_snapshots where trip_id=t));
+ if before_summary->>'available_cents' is null then raise exception 'cashbox value missing'; end if;
  -- Com o próprio dinheiro: entra na hora, no nome de quem comprou, e espera reembolso.
  sid:=public.submit_shopping_purchase(t,'a','Arroz',2,'kg',2100,current_date,'personal','',null);
  if (select status from public.shopping_purchase_submissions where id=sid)<>'confirmed' then raise exception 'own money purchase not confirmed'; end if;
@@ -23,7 +24,7 @@ begin
  if items->0->>'purchased'<>'true' or items->0->>'buyerProfileId'<>guest::text or items->0->>'paidFrom'<>'personal' or items->0 ? 'reimbursedAt' then raise exception 'purchase not attributed to buyer'; end if;
  if items->1->>'purchased'<>'false' then raise exception 'another item changed'; end if;
  if (select payload->'payments' from public.trip_snapshots where trip_id=t)<>payments then raise exception 'payments changed'; end if;
- if public.get_participant_trip_view(t)->'summary'->>'available_cents' is distinct from before_summary->>'available_cents' then raise exception 'cashbox changed before reimbursement'; end if;
+ if public.compute_trip_financials((select payload from public.trip_snapshots where trip_id=t))->>'available_cents' is distinct from before_summary->>'available_cents' then raise exception 'cashbox changed before reimbursement'; end if;
  if not exists(select 1 from jsonb_array_elements(public.get_shopping_purchase_workspace(t)->'items') x where x->>'id'='a' and x->>'buyer_name' is not distinct from (select display_name from public.profiles where id=guest)) then raise exception 'buyer name not shared'; end if;
  begin perform public.submit_shopping_purchase(t,'a','Arroz',1,'kg',900,current_date,'personal','',null); raise exception 'bought twice'; exception when others then if sqlerrm<>'item already purchased' then raise; end if; end;
  -- Com dinheiro da caixinha: continua esperando o organizador, e a pessoa não aprova a si mesma.
