@@ -24,9 +24,10 @@ const guestBeforeCompactShopping=renderGuestSharedSections;renderGuestSharedSect
 const purchaseBeforeCompactShopping=decoratePurchaseWorkspace;decoratePurchaseWorkspace=async function(...args){await purchaseBeforeCompactShopping(...args);decorateCompactShopping();decorateGuestPurchaseButtons()};
 // As duas consultas devolvem a mesma lista na mesma ordem; só a da compra traz o id do item.
 function decorateGuestPurchaseButtons(){
+ if(!juntoOnline.participantTripId&&purchaseWorkspaceKey===`${juntoOnline.user?.id}:${purchaseTripId()}`)for(const item of purchaseWorkspace?.items||[]){if(!item.purchased||!item.buyer_name)continue;const note=document.querySelector(`.market-name[data-edit-shopping="${CSS.escape(item.id)}"] small`);if(note&&!note.dataset.buyer){note.dataset.buyer='true';note.textContent+=` · Comprado por ${item.buyer_name}`}}
  if(!juntoOnline.participantTripId||purchaseWorkspaceKey!==`${juntoOnline.user?.id}:${juntoOnline.participantTripId}`)return;
  const items=purchaseWorkspace?.items||[];
- document.querySelectorAll('#guest-shopping .compact-source-list tbody tr').forEach((row,index)=>{const item=items[index],cell=row.children[2];if(!cell||!item||item.purchased||item.name!==compactGuestShopping[index]?.name||cell.querySelector('[data-purchase-for-item]'))return;cell.innerHTML=`<button type="button" class="button primary small" data-purchase-for-item="${esc(item.id)}" aria-label="Comprei: ${esc(item.name)}">Comprei</button>`});
+ document.querySelectorAll('#guest-shopping .compact-source-list tbody tr').forEach((row,index)=>{const item=items[index],cell=row.children[2];if(!cell||!item||item.name!==compactGuestShopping[index]?.name||cell.querySelector('[data-purchase-for-item]'))return;if(item.purchased){if(item.buyer_name)cell.textContent=`Comprado por ${item.buyer_name}`;return}cell.innerHTML=`<button type="button" class="button primary small" data-purchase-for-item="${esc(item.id)}" aria-label="Comprei: ${esc(item.name)}">Comprei</button>`});
 }
 
 function decorateShoppingCategoryColumn(){

@@ -19,10 +19,10 @@ begin
  if not public.can_submit_trip_purchase(t) then raise exception 'guest cannot submit'; end if;
  if public.shopping_receipt_permission(t::text||'/'||own::text||'/photo.jpg',true) then raise exception 'wrong uploader accepted'; end if;
  begin perform public.submit_shopping_purchase(t,'item-test','Arroz',2,'kg',2100,current_date,'personal','','wrong/path.jpg'); raise exception 'invalid receipt accepted'; exception when others then if sqlerrm='invalid receipt accepted' then raise; end if; end;
- sid:=public.submit_shopping_purchase(t,'item-test','Arroz',2,'kg',2100,current_date,'personal','Compra teste',null);
+ sid:=public.submit_shopping_purchase(t,'item-test','Arroz',2,'kg',2100,current_date,'fund','Compra teste',null);
  if (select status from public.shopping_purchase_submissions where id=sid)<>'submitted' then raise exception 'guest not pending'; end if;
  if (select s.payload->'shoppingItems'->0->>'purchased' from public.trip_snapshots s where trip_id=t)<>'false' then raise exception 'guest changed official item'; end if;
- begin perform public.submit_shopping_purchase(t,'item-test','Arroz',2,'kg',2100,current_date,'personal','',null); raise exception 'duplicate pending accepted'; exception when unique_violation then null; end;
+ begin perform public.submit_shopping_purchase(t,'item-test','Arroz',2,'kg',2100,current_date,'fund','',null); raise exception 'duplicate pending accepted'; exception when unique_violation then null; end;
  begin perform public.review_shopping_purchase(sid,true); raise exception 'guest approved purchase'; exception when others then if sqlerrm='guest approved purchase' then raise; end if; end;
  perform set_config('request.jwt.claim.sub',own::text,true);
  perform public.review_shopping_purchase(sid,true);
@@ -35,7 +35,7 @@ begin
  if (select jsonb_array_length(s.payload->'shoppingItems') from public.trip_snapshots s where trip_id=t)<>1 then raise exception 'admin duplicate item'; end if;
  perform set_config('request.jwt.claim.sub',guest::text,true);
  if jsonb_array_length(public.get_shopping_purchase_workspace(t)->'submissions')<>1 then raise exception 'guest saw another persons records'; end if;
- sid2:=public.submit_shopping_purchase(t,null,'Gelo',1,'saco',1500,current_date,'personal','',null);
+ sid2:=public.submit_shopping_purchase(t,null,'Gelo',1,'saco',1500,current_date,'fund','',null);
  perform set_config('request.jwt.claim.sub',own::text,true);
  perform public.review_shopping_purchase(sid2,false);
  if (select jsonb_array_length(s.payload->'shoppingItems') from public.trip_snapshots s where trip_id=t)<>1 then raise exception 'rejection changed shopping'; end if;
