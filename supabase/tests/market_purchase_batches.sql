@@ -26,7 +26,7 @@ begin
  if jsonb_array_length(state->'batches'->0->'items')<>3 then raise exception 'draft items missing on reload'; end if;
  if (select count(*) from public.shopping_purchase_submissions where trip_id=t)<>0 then raise exception 'draft affected official purchases'; end if;
  begin perform public.finalize_market_purchase(b,revision,'Mercado teste',current_date,'personal',2400,null); raise exception 'mismatched total accepted'; exception when others then if sqlerrm='mismatched total accepted' then raise; end if; end;
- perform public.finalize_market_purchase(b,revision,'Mercado teste',current_date,'personal',2300,null);
+ perform public.finalize_market_purchase(b,revision,'Mercado teste',current_date,'fund',2300,null);
  if (select status from public.shopping_purchase_batches where id=b)<>'submitted' then raise exception 'guest purchase not pending'; end if;
  if (select count(*) from public.shopping_purchase_submissions where batch_id=b)<>2 then raise exception 'unpicked item submitted'; end if;
  if jsonb_array_length(public.get_market_purchase_workspace(t)->'submissions')<>0 then raise exception 'batch lines duplicated in legacy history'; end if;

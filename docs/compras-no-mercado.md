@@ -4,7 +4,7 @@
 2. Tocar em cada item para informar quantidade e preço unitário e marcar que está no carrinho. Salvar envia o item ao servidor, com controle de versão para evitar sobrescrita entre aparelhos.
 3. É possível sair e voltar: a compra em andamento é retomada pela conta que a iniciou.
 4. Conferir e finalizar reúne somente os itens marcados, calcula o total e permite anexar uma única foto ou PDF. O total informado na nota precisa conferir com a soma dos itens.
-5. O administrador confirma diretamente; o participante envia a compra inteira para conferência. Aprovação ou recusa é aplicada ao conjunto na mesma transação.
+5. O administrador confirma diretamente. A compra do participante com o próprio dinheiro entra na hora como comprada por ele e fica a reembolsar; com dinheiro da caixinha, vai inteira para conferência. Aprovação ou recusa é aplicada ao conjunto na mesma transação.
 6. Em Compras realizadas, a nota pode ser consultada ou anexada depois. Todos os itens da compra apontam para o mesmo arquivo privado.
 
 Itens não marcados continuam pendentes. O preço no carrinho é um rascunho até finalizar/aprovar. Compras já realizadas ficam identificadas; para comprar uma quantidade adicional, usar Adicionar outro item. O fluxo não gera contribuições, reembolsos ou abatimentos automáticos.
